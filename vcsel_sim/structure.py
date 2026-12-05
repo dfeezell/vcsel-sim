@@ -170,8 +170,8 @@ def graded_periods(g: Group, lam):
     """Expand a graded periodic group into explicit layers.
 
     Every interface inside the group (between the layers of one period and between one period and
-    the next) is replaced by a composition grade of total thickness g, centred on the original
-    interface: each neighbouring layer gives up g/2. The outer faces of the group stay abrupt.
+    the next) is replaced by a composition grade of total thickness g, centered on the original
+    interface: each neighboring layer gives up g/2. The outer faces of the group stay abrupt.
     The grade is drawn as `steps` sub-layers whose composition follows the profile (linear or
     bi-parabolic) between the two layers' compositions; doping, absorption and layer type come from
     the nearer layer. With keep_period (default) the uniform parts of all layers are scaled by one

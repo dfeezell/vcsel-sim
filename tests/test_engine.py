@@ -372,7 +372,16 @@ def test_alox_knopp_and_ito_synowicki():
     for lam, n in ((450, 1.5975), (980, 1.5764), (1300, 1.5742)):
         assert abs(m.index("AlOx", lam).real - n) < 5e-4
         assert m.index("AlOx", lam).imag == 0
-    # Synowicki, Thin Solid Films 313-314, 394 (1998), Fig. 3(a), bottom of film (digitised)
+    # Synowicki, Thin Solid Films 313-314, 394 (1998), Fig. 3(a), bottom of film (digitized)
     for lam, n in ((450, 2.04), (600, 1.90), (980, 1.54), (1300, 1.04)):
         assert abs(m.index("ITO", lam).real - n) < 0.01
         assert m.index("ITO", lam).imag == 0
+
+
+def test_gan_450_template_resonates_at_450():
+    import json
+    from vcsel_sim import api
+    d = (EX / "gan_450nm_vcsel.vcsel.json").read_text()
+    r = json.loads(api.run_analysis(d))["results"]
+    assert abs(r["wavelength"] - 450) < 0.05
+    assert r["enhancement"] > 1.7

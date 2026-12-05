@@ -261,7 +261,7 @@ def absorption_check(structure: Structure, lam):
 
 
 # ---------------------------------------------------------------------------
-# centre the quantum wells on a standing-wave peak
+# center the quantum wells on a standing-wave peak
 # ---------------------------------------------------------------------------
 def _enhancement(structure: Structure, lam):
     """Gain enhancement factor of the cold cavity at its (real) resonance wavelength `lam`: the mean |E|^2 in
@@ -303,7 +303,7 @@ def center_wells(structure: Structure, target=None, iters=10):
 
     The marked layer(s) above the wells are scaled together (this slides the wells along the standing wave);
     after every step the marked layer(s) below the wells are re-tuned so the cold-cavity resonance stays on
-    `target`. The gain enhancement factor Gamma_enh is maximised by a golden-section search over one
+    `target`. The gain enhancement factor Gamma_enh is maximized by a golden-section search over one
     standing-wave period (lambda / 2n of the upper layers). Modifies `structure` in place; returns a report."""
     target = float(target or structure.design_wavelength)
     above, below, flat = _sides(structure)

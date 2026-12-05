@@ -12,7 +12,7 @@ until Im(lambda) = 0 (see solve_threshold). Convention exp(-i w t): a decaying m
 
 Energy budget at threshold (exact, no approximations): in each layer the
 time-averaged power absorbed (or generated) per unit length is alpha*n*|E|^2
-and the power flux is n(|A|^2-|B|^2). Normalising every term by the one-way
+and the power flux is n(|A|^2-|B|^2). Normalizing every term by the one-way
 power flux in the active region, P_ref = n_a(|A|^2+|B|^2)/2, gives Vertical's
 "round-trip" quantities:
     RT gain         = sum_active  g n_a  int|E|^2 dz / P_ref  (= 2 g L_a Gamma_enh)
@@ -316,7 +316,7 @@ def _solve_threshold_newton2d(model: Model, lam_guess, g_guess, tol=1e-12, maxit
 @dataclass
 class FieldProfile:
     z: np.ndarray            # nm from the top surface (0) downward; includes a stretch of each exit medium
-    E2: np.ndarray           # |E|^2, normalised (see Analysis.normalization)
+    E2: np.ndarray           # |E|^2, normalized (see Analysis.normalization)
     n: np.ndarray            # real index at each point
     layer_index: np.ndarray  # flat-layer index of each point (-1 = top medium, L = substrate)
 
@@ -329,7 +329,7 @@ class FieldProfile:
 def solve_field(model: Model, lam, gain):
     """Outgoing-wave solution. Returns (nn, A, B): complex index of every medium
     (top, layers..., substrate) and the down/up-going amplitudes at the TOP of each
-    medium, normalised so that the substrate amplitude is 1 (|E|^2 = 1 at the bottom)."""
+    medium, normalized so that the substrate amplitude is 1 (|E|^2 = 1 at the bottom)."""
     ns = model.indices(lam, gain)
     lam1 = np.atleast_1d(lam)
     one = np.ones(1, dtype=complex)
@@ -397,7 +397,7 @@ class Analysis:
     threshold_gain: float                 # threshold MATERIAL gain of the active layers, cm^-1
     converged: bool
     photon_energy: float                  # eV
-    # --- round-trip budget (exact energy balance, normalised to one-way flux in the active layers)
+    # --- round-trip budget (exact energy balance, normalized to one-way flux in the active layers)
     rt_gain: float
     rt_loss: float
     rt_transmission: float
@@ -538,7 +538,7 @@ def analyze(structure: Structure, lam_guess=None, g_guess=None, normalize="botto
     stored = float(np.sum(nl.real * n_g * I))
     tau = stored / (2.99792458e5 * p_out) if p_out > 0 else float("inf")      # c in nm/ps
 
-    # field profile (|E|^2, Vertical style) and normalisation
+    # field profile (|E|^2, Vertical style) and normalization
     prof = sample_field(model, lam, nn, A, B, spacing_passive, spacing_active)
     in_stack = (prof.layer_index >= 0) & (prof.layer_index < L)
     E2_top_raw, E2_bot_raw = float(abs(B[0]) ** 2), float(abs(A[-1]) ** 2)

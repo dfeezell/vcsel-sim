@@ -51,7 +51,7 @@ def test_B1_airy_etalon():
 # ---------------------------------------------------------------- B2: quarter-wave DBR
 def test_B2_quarter_wave_dbr():
     """R(lambda0) = ((n0 - Y)/(n0 + Y))^2, Y = (n1/n2)^(2N) n_s; phase of r at lambda0 = 0 or pi;
-    infinite-stack stopband in normalised frequency: Delta(lambda0/lambda) = (4/pi) arcsin((nH - nL)/(nH + nL))."""
+    infinite-stack stopband in normalized frequency: Delta(lambda0/lambda) = (4/pi) arcsin((nH - nL)/(nH + nL))."""
     lam0, n0, ns, nH, nL = 980.0, 3.2, 3.5, 3.5, 2.9
     worst = 0.0
     for N in (1, 5, 20, 40):
@@ -160,17 +160,17 @@ def test_B4_lifetime_and_energy_balance():
 # ---------------------------------------------------------------- B5: standing-wave enhancement factor
 def test_B5_enhancement_factor():
     """In a high-Q cavity the field is a pure standing wave, |E|^2 = 2|A|^2 (1 + cos 2kz). A layer of thickness d
-    centred on an antinode has Gamma_enh = 1 + sin(kd)/(kd); on a node 1 - sin(kd)/(kd) (k = 2 pi n / lambda).
+    centered on an antinode has Gamma_enh = 1 + sin(kd)/(kd); on a node 1 - sin(kd)/(kd) (k = 2 pi n / lambda).
     Built as a one-wavelength cavity of index nc between 40-pair DBRs whose layer next to the cavity is low-index
     (nc > nL, so r = +|r| at the cavity boundary, so antinodes at both ends and in the middle)."""
     lam0, nc, nH, nL = 980.0, 3.0, 3.5, 2.9
     worst = 0.0
     for where, sign in (("antinode", +1), ("node", -1)):
-        # (a 0.5 nm layer on a node needs g_th ~ 2e6 cm^-1; that much gain unbalances the two travelling
+        # (a 0.5 nm layer on a node needs g_th ~ 2e6 cm^-1; that much gain unbalances the two traveling
         # waves, so the pure-standing-wave formula no longer applies there and the case is left out)
         for d in ((0.5, 10.0, 40.0) if sign > 0 else (10.0, 40.0)):
             Lc = lam0 / nc                                   # one wavelength
-            zc = Lc / 2 if where == "antinode" else Lc / 4   # centre: antinode; quarter: node
+            zc = Lc / 2 if where == "antinode" else Lc / 4   # center: antinode; quarter: node
             top = Group(name="top", repeats=40, role="top_dbr",
                         children=[fixed("H", nH, lam0 / (4 * nH)), fixed("L", nL, lam0 / (4 * nL))])
             bot = Group(name="bot", repeats=40, role="bottom_dbr",

@@ -134,7 +134,7 @@ body.view-diagram .stack-diagram { display: flex; flex-direction: column; flex: 
 .dg-layer.sel { outline: 3px solid var(--accent); outline-offset: -3px; z-index: 1; }
 .dg-group { position: relative; }
 .dg-group.sel { outline: 2px solid var(--accent); outline-offset: -1px; z-index: 2; }
-/* group label column: bracket on the right edge, name + repeat box centred beside the group */
+/* group label column: bracket on the right edge, name + repeat box centered beside the group */
 .dg-glab { position: absolute; top: 0; bottom: 0; cursor: pointer; container-type: size; }
 .dg-glab::after { content: ""; position: absolute; right: 4px; top: 1px; bottom: 1px; width: 5px;
   border: 1.6px solid var(--accent); border-right: 0; border-radius: 3px 0 0 3px; }
@@ -155,7 +155,7 @@ body.view-diagram .stack-diagram { display: flex; flex-direction: column; flex: 
 .dg-title { font-weight: 600; margin: 10px 0 4px; }
 .dbr-structure .dg-body { padding: 0; }
 
-/* ---------- labelled plot toolbar ---------- */
+/* ---------- labeled plot toolbar ---------- */
 .plot-bar { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; padding: 4px 12px 0; flex: none; }
 .plot-bar .pb { border: 1px solid var(--line); background: #fff; border-radius: 5px; padding: 2px 8px; font-size: 12px; cursor: pointer; color: var(--ink-2); }
 .plot-bar .pb:hover { background: var(--line-2); }

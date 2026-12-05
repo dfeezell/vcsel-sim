@@ -100,7 +100,7 @@ async function download(name, text, type = "text/csv") {
       toast(`Saved ${h.name}`);
       return;
     } catch (e) {
-      if (e && e.name === "AbortError") return;            // the user cancelled the dialog
+      if (e && e.name === "AbortError") return;            // the user canceled the dialog
       // any other problem (e.g. the dialog is not allowed here): fall back to a normal download
     }
   }
@@ -201,8 +201,8 @@ function setDesign(d, rerun = true) {
 }
 function loadTemplate(name) {
   try {
-    if (name === "ece577") {
-      fetch("examples/ECE577_Final_Project_DF.vcsel.json").then((r) => r.json()).then((d) => setDesign(d));
+    if (name === "gan_450") {
+      fetch("examples/gan_450nm_vcsel.vcsel.json").then((r) => r.json()).then((d) => setDesign(d)).catch((e) => toast(e.message, true));
       return;
     }
     setDesign(call("template", name).design);
@@ -286,7 +286,7 @@ function runAnalysis(explicit = true) {
 }
 
 /* ------------------------------------------------------------------ stack view */
-// colour ramps chosen for contrast between neighbouring layers (e.g. GaAs / Al0.2Ga0.8As / AlAs)
+// color ramps chosen for contrast between neighboring layers (e.g. GaAs / Al0.2Ga0.8As / AlAs)
 function ramp(stops, t) {
   t = Math.min(1, Math.max(0, +t || 0));
   let k = 0; while (k < stops.length - 2 && t > stops[k + 1][0]) k++;
@@ -538,7 +538,7 @@ function gradingForm(g) {
   const G = Object.assign({}, GRADE_DEF, g.grading || {}); const on = G.profile !== "none";
   return `<div class="full sec-h">Graded interfaces</div>
       <label>Grading</label><select data-f="g_profile">${[["none", "abrupt (none)"], ["linear", "linear"], ["biparabolic", "bi-parabolic (S-shaped)"]].map(([v, l]) => `<option value="${v}" ${v === G.profile ? "selected" : ""}>${l}</option>`).join("")}</select>
-      <label>Grade thickness</label><div class="pair"><input type="number" min="0" step="1" data-f="g_thickness_nm" value="${G.thickness_nm}" ${on ? "" : "disabled"}><span class="hint">nm per interface, centred on it</span></div>
+      <label>Grade thickness</label><div class="pair"><input type="number" min="0" step="1" data-f="g_thickness_nm" value="${G.thickness_nm}" ${on ? "" : "disabled"}><span class="hint">nm per interface, centered on it</span></div>
       <label>Steps</label><div class="pair"><input type="number" min="1" max="100" step="1" data-f="g_steps" value="${G.steps}" ${on ? "" : "disabled"}><span class="hint">sub-layers per grade (${fmt(G.thickness_nm / Math.max(G.steps, 1), 3)} nm each)</span></div>
       <label>Keep Bragg period</label><div class="pair"><input type="checkbox" data-f="g_keep_period" ${G.keep_period ? "checked" : ""} ${on ? "" : "disabled"}><span class="hint">rescale the uniform parts so a period keeps its optical thickness</span></div>
       <div class="full hint">Every interface inside the group is graded, including those between periods; the group's outer faces stay abrupt. Composition follows the profile in equal-thickness steps; doping and absorption come from the nearer layer.</div>`;
@@ -714,7 +714,7 @@ function plotQueue(el, fn) { el._q = (el._q || Promise.resolve()).then(fn).catch
 window.plotQueue = plotQueue;
 const PLOT_FONT = { family: "Inter, Arial, sans-serif", size: 13, color: "#18202b" };
 const PLOT_CONFIG = { responsive: true, displaylogo: false, doubleClick: false, toImageButtonOptions: { format: "png", scale: 4, filename: "vcsel_plot" },
-  modeBarButtonsToRemove: ["lasso2d", "select2d"], displayModeBar: false };   // labelled toolbar above each plot instead (stackviz.js)
+  modeBarButtonsToRemove: ["lasso2d", "select2d"], displayModeBar: false };   // labeled toolbar above each plot instead (stackviz.js)
 function xmap(z, P) {
   const units = $("#f-units").value; const origin = $("#f-origin").value;
   const tot = P.total_thickness;
@@ -778,7 +778,7 @@ function selShapes(P) {
   });
   walk(S.design.stack, ["stack"]);
   if (paths.length !== P.layers.length) return [];
-  let run = null;                                   // merge neighbouring selected layers into one band
+  let run = null;                                   // merge neighboring selected layers into one band
   paths.forEach((pth, j) => {
     const hit = pth === key || pth.startsWith(key + "/");
     const L = P.layers[j];
@@ -999,14 +999,12 @@ function renderLayerTable() {
 /* ------------------------------------------------------------------ materials tab */
 function initMaterialsTab() {
   $("#m-mat").innerHTML = matOptions("AlGaAs");
-  const refs = S.materials.map((m) => `<tr><td><b>${labelHTML(m.label)}</b></td><td>${esc(m.category)}</td><td>${esc(m.reference)}</td><td class="def">${esc(m.notes || "")}</td></tr>`).join("");
-  $("#mat-refs").innerHTML = `<table class="t"><thead><tr><th>Material</th><th>Family</th><th>Model / reference</th><th>Notes</th></tr></thead><tbody>${refs}</tbody></table>
-  <p class="note">Any layer can instead use a fixed n, k (Index source → Fixed), e.g. to enter a measured value. Indices imported from Vertical .vrt files are fixed at the values stored in the file.</p>`;
   ["#m-mat", "#m-x", "#m-y", "#m-min", "#m-max", "#m-at"].forEach((s) => $(s).addEventListener("change", plotMaterial));
   plotMaterial();
 }
 function plotMaterial() {
   const key = $("#m-mat").value; const m = S.matByKey[key];
+  renderMatRefs(m);
   $("#m-x-l").style.display = m.x_label ? "" : "none"; $("#m-y-l").style.display = m.y_label ? "" : "none";
   if (m.x_label) $("#m-x-l").firstChild.textContent = m.x_label + " ";
   let r; try { r = call("material_index", key, +$("#m-x").value, +$("#m-y").value, +$("#m-min").value, +$("#m-max").value, 500, S.design?.temperature ?? 23); } catch (e) { toast(e.message, true); return; }
@@ -1030,6 +1028,11 @@ function plotMaterial() {
     yaxis2: { title: { text: "k" }, overlaying: "y", side: "right", showgrid: false, zeroline: false, showline: true, linecolor: "#444", ticks: "outside" },
     legend: { x: 0.99, xanchor: "right", y: 0.98, yanchor: "top", bgcolor: "rgba(255,255,255,0.85)", bordercolor: "#ced4da", borderwidth: 1 }, shapes }, PLOT_CONFIG);
   $("#plot-mat")._autoLegend = true;
+}
+// reference and notes for the selected material only
+function renderMatRefs(m) {
+  $("#mat-refs").innerHTML = `<table class="t"><thead><tr><th>Material</th><th>Family</th><th>Model / reference</th><th>Notes</th></tr></thead><tbody><tr><td><b>${labelHTML(m.label)}</b></td><td>${esc(m.category)}</td><td>${esc(m.reference)}</td><td class="def">${esc(m.notes || "")}</td></tr></tbody></table>
+  <p class="note">Any layer can instead use a fixed n, k (Index source → Fixed), e.g. to enter a measured value. Indices imported from Vertical .vrt files are fixed at the values stored in the file. The manual lists the references for every material.</p>`;
 }
 
 

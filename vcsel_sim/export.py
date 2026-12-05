@@ -72,9 +72,9 @@ def csv(s: Structure, kind, payload=None):
                                                            "z measured from the top surface, positive into the wafer"])
     if kind == "field":
         f = payload["field"]
-        return _csv(["z_nm", "E2_normalised", "n"], zip(f["z"], f["E2"], f["n"]),
+        return _csv(["z_nm", "E2_normalized", "n"], zip(f["z"], f["E2"], f["n"]),
                     [f"{s.name}", f"lasing wavelength {payload.get('wavelength')} nm",
-                     f"|E|^2 normalised to {payload.get('normalization', 'bottom')}",
+                     f"|E|^2 normalized to {payload.get('normalization', 'bottom')}",
                      "z measured from the top surface, positive into the wafer"])
     if kind == "reflectance":
         sp = payload["spectrum"]

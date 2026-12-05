@@ -15,7 +15,7 @@ from .structure import Structure
 
 
 def _clean(o):
-    """Make numpy / complex values JSON serialisable (NaN/inf -> None)."""
+    """Make numpy / complex values JSON serializable (NaN/inf -> None)."""
     if isinstance(o, dict):
         return {str(k): _clean(v) for k, v in o.items()}
     if isinstance(o, (list, tuple)):

@@ -1,4 +1,4 @@
-/* Visual layer-stack diagram (Vertical-style) and labelled plot toolbars.
+/* Visual layer-stack diagram (Vertical-style) and labeled plot toolbars.
  * Loaded before app.js; uses its globals (S, $, $$, esc, fmt, layerColor, matText, getAt, parentList, ...) at call time. */
 "use strict";
 
@@ -24,7 +24,7 @@ function dgHeight(d) {
   return Math.max(18, Math.min(80, 12 + 26 * Math.log10(1 + d / 8)));
 }
 function textOn(bg) {
-  // pick black/white label colour for a CSS colour string
+  // pick black/white label color for a CSS color string
   const c = document.createElement("canvas").getContext("2d"); c.fillStyle = bg; const h = c.fillStyle;
   if (!/^#/.test(h)) return "#111";
   const r = parseInt(h.slice(1, 3), 16), g = parseInt(h.slice(3, 5), 16), b = parseInt(h.slice(5, 7), 16);
@@ -230,7 +230,7 @@ function fitBlocks(blocks) {
 function initStackViews() {
   const host = $("#stack-diagram");
   $("#dg-ctrls").innerHTML = `<select id="dg-scale" title="Block heights in the diagram"><option value="fit">Fit panel</option><option value="log">By thickness</option><option value="equal">Equal heights</option></select>
-    <button class="pb" data-fig="png" title="Download a labelled drawing of the stack as PNG">PNG</button><button class="pb" data-fig="svg" title="Download a labelled drawing of the stack as SVG">SVG</button>`;
+    <button class="pb" data-fig="png" title="Download a labeled drawing of the stack as PNG">PNG</button><button class="pb" data-fig="svg" title="Download a labeled drawing of the stack as SVG">SVG</button>`;
   $("#dg-scale").value = DG.scale;
   $("#dg-ctrls").addEventListener("click", (e) => { const b = e.target.closest("[data-fig]"); if (b) exportStackFigure(S.design, S.nodeInfo, b.dataset.fig, slug()); });
   $("#dg-scale").addEventListener("change", (e) => { DG.scale = e.target.value; try { localStorage.setItem("vcsel-dg-scale2", DG.scale); } catch (_) { /* */ } renderDiagramView(); });
@@ -333,7 +333,7 @@ function exportStackFigure(design, info, fmtx, name, labels) {
   img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
 }
 
-/* ------------------------------------------------------------------ labelled plot toolbar */
+/* ------------------------------------------------------------------ labeled plot toolbar */
 const PLOT_TOOLS = [["zoom", "⬚ Zoom", "Drag a box to zoom (double-click the plot to reset)"], ["pan", "✥ Pan", "Drag to pan"],
   ["in", "＋", "Zoom in"], ["out", "－", "Zoom out"], ["reset", "⟲ Reset", "Reset axes"], ["png", "PNG", "Download as high-resolution PNG"], ["svg", "SVG", "Download as SVG (vector)"]];
 function addPlotBar(el) {

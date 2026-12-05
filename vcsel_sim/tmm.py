@@ -8,12 +8,12 @@ Conventions
   stack layer). The "forward" (+z) wave travels down toward the substrate.
 * Time dependence exp(-i w t); complex index n = n' + i k with k > 0 = loss.
 * In each layer E(z) = A exp(ik(z-z_top)) + B exp(-ik(z-z_top)) and the
-  normalised magnetic field H = n (A e^{..} - B e^{..}) (units of the free-space
+  normalized magnetic field H = n (A e^{..} - B e^{..}) (units of the free-space
   admittance). [E, H] is continuous at every interface.
 * Characteristic matrix of a layer (thickness d, phase delta = 2 pi n d / lambda):
       [E;H](z+d) = [[cos d, i sin d / n], [i n sin d, cos d]] [E;H](z)
 
-All functions are vectorised over wavelength (1D numpy array).
+All functions are vectorized over wavelength (1D numpy array).
 """
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ import numpy as np
 
 
 def _expint(c, d):
-    """Integral_0^d exp(c u) du for complex c (vectorised, stable for c->0)."""
+    """Integral_0^d exp(c u) du for complex c (vectorized, stable for c->0)."""
     c = np.asarray(c, dtype=complex)
     small = np.abs(c * d) < 1e-8
     safe = np.where(small, 1.0, c)

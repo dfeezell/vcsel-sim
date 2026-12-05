@@ -174,7 +174,7 @@ def read_vrt(data: bytes, name="Imported Vertical design") -> Structure:
 
 
 # Materials whose name alone identifies them (no composition needed). Indices stay fixed at the
-# values stored in the file; the material only sets the label and colour.
+# values stored in the file; the material only sets the label and color.
 _NAME_MATS = [("sio2", "SiO2"), ("ta2o5", "Ta2O5"), ("tio2", "TiO2"), ("hfo2", "HfO2"), ("nb2o5", "Nb2O5"),
               ("si3n4", "Si3N4"), ("al2o3", "Al2O3_film"), ("al203", "Al2O3_film"), ("alox", "AlOx"),
               ("silver", "Ag"), ("gold", "Au"), ("titanium", "Ti"), ("chrom", "Cr"), ("platinum", "Pt"),

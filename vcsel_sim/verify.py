@@ -14,16 +14,16 @@ Checks
    cavity), from both sides, with different incident and exit indices, across a full wavelength sweep.
 2. Quarter-wave DBR peak reflectance at lambda_B = 4 n_H d_H = 4 n_L d_L:
        R_max = ((1 - (n_H/n_L)^{2N} n_s/n_0) / (1 + (n_H/n_L)^{2N} n_s/n_0))^2
-   for the stack n_0 | (H L)^N | n_s, and lambda_B is the stopband centre (R symmetric in 1/lambda).
+   for the stack n_0 | (H L)^N | n_s, and lambda_B is the stopband center (R symmetric in 1/lambda).
 3. Cavity resonance and phase condition: a lossless lambda/2 or lambda cavity between mirror-image DBRs,
    in the same outer medium on both sides, is a resonant transmission filter: R(lambda_B) = 0 and the dip is
-   the minimum of R. The |E|^2 maximum (found analytically, not on a sampling grid) sits at the centre of the
+   the minimum of R. The |E|^2 maximum (found analytically, not on a sampling grid) sits at the center of the
    cavity, where the quantum well goes.
 
 Antinode placement depends on the sign of the reflection at the cavity edges: with the low-index DBR layer
 next to the cavity (n_c > n_L, r > 0) the edges are antinodes and a lambda cavity has an antinode at its
-centre; with the high-index layer next to it (n_c < n_H, r < 0) the edges are nodes and a lambda/2 cavity
-has its antinode at the centre. The two cases below use those standard layouts.
+center; with the high-index layer next to it (n_c < n_H, r < 0) the edges are nodes and a lambda/2 cavity
+has its antinode at the center. The two cases below use those standard layouts.
 """
 from __future__ import annotations
 
@@ -109,7 +109,7 @@ def check_dbr_peak() -> List[Check]:
             _, _, R, _ = tmm.reflection_from_top(n, d, np.array([lamB]))
             q = (nH / nL) ** (2 * N) * ns / n0
             worst = max(worst, abs(float(R[0]) - ((1 - q) / (1 + q)) ** 2))
-            # lambda_B is the centre of the stopband: for quarter-wave layers R depends on the phase
+            # lambda_B is the center of the stopband: for quarter-wave layers R depends on the phase
             # delta = (pi/2) lambda_B / lambda only through cos(delta), so R is exactly symmetric in 1/lambda about 1/lambda_B
             eps = np.linspace(1e-4, 0.15, 400)
             _, _, Rp, _ = tmm.reflection_from_top(n, d, lamB / (1 + eps))
@@ -117,12 +117,12 @@ def check_dbr_peak() -> List[Check]:
             worst_pk = max(worst_pk, float(np.max(np.abs(Rp - Rm))))
     return [Check("2a. DBR peak  max|R(lambda_B) - R_max|", worst, 1e-13, "N = 1-30, three n0/ns pairs"),
             Check("2b. DBR  stopband symmetry about 1/lambda_B", worst_pk, 1e-12,
-                  "max|R(lambda_B/(1+e)) - R(lambda_B/(1-e))|, e up to 0.15: lambda_B is the stopband centre")]
+                  "max|R(lambda_B/(1+e)) - R(lambda_B/(1-e))|, e up to 0.15: lambda_B is the stopband center")]
 
 
 def _cavity(lamB, nH, nL, nc, waves, N, n_out, low_next_to_cavity):
     """Mirror-image DBRs around a cavity of `waves` x lambda optical thickness, split into spacer | QW | spacer
-    (the QW: 1 nm of the cavity material at the centre, so the stack stays lossless and uniform)."""
+    (the QW: 1 nm of the cavity material at the center, so the stack stays lossless and uniform)."""
     pair = [(nH, _qw(nH, lamB)), (nL, _qw(nL, lamB))]
     if low_next_to_cavity:
         top = pair * N                                      # ... H L | cavity
@@ -168,13 +168,13 @@ def check_cavity() -> List[Check]:
                 kk = 2 * math.pi * nc / lamB
                 e2 = abs(A[j] * np.exp(1j * kk * u) + B[j] * np.exp(-1j * kk * u)) ** 2
                 zz = z + u
-                # prefer the maximum nearest the cavity centre among equal-height antinodes
+                # prefer the maximum nearest the cavity center among equal-height antinodes
                 if e2 > best * (1 + 1e-9) or (abs(e2 - best) <= 1e-9 * best and abs(zz - z_top - Lc / 2) < abs(zbest - z_top - Lc / 2)):
                     best, zbest = e2, zz
             z += d[j - 1]
         off = abs(zbest - (z_top + Lc / 2))
         worst_z = max(worst_z, off)
-        det.append(f"{'lambda' if waves == 1 else 'lambda/2'} cavity: R = {R0[0]:.1e}, antinode {off:.1e} nm from QW centre")
+        det.append(f"{'lambda' if waves == 1 else 'lambda/2'} cavity: R = {R0[0]:.1e}, antinode {off:.1e} nm from QW center")
     return [Check("3a. Cavity  R(lambda_B) for symmetric lossless cavity", worst_R, 1e-12, "; ".join(det)),
             Check("3b. Cavity  |lambda_dip - lambda_B| (nm)", worst_dip, 1e-6, "golden-section minimum of exact R"),
             Check("3c. Cavity  |z_antinode - z_QW| (nm)", worst_z, 1e-9, "analytic |E|^2 maxima, no sampling grid")]

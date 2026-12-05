@@ -199,7 +199,7 @@ def algaas_gehrsitz(lam, x, _unused=0.0, T_C=None):
     R = (1 - x) * 1.55e-3 / (0.724e-3 - E2) + x * 2.61e-3 / (1.331e-3 - E2)
     n2 = A + C0 / (E0s - E2) + C1 / (E1s - E2) + R
     n = np.sqrt(n2 + 0j)
-    # the model is a below-gap fit: above the direct gap return NaN rather than a pole artefact
+    # the model is a below-gap fit: above the direct gap return NaN rather than a pole artifact
     return np.where(E2 < E0s, n, np.nan + 0j)
 
 
@@ -354,7 +354,7 @@ def hfo2(lam, x=0.0, y=0.0):
 
 
 def alox_knopp(lam, x=0.0, y=0.0):
-    """K. J. Knopp et al., Appl. Phys. Lett. 73, 3512 (1998): wet-oxidised crystalline Al0.98Ga0.02As,
+    """K. J. Knopp et al., Appl. Phys. Lett. 73, 3512 (1998): wet-oxidized crystalline Al0.98Ga0.02As,
     Cauchy n = A + B/l^2 + C/l^4 (l in um), A = 1.5713, B = 4.83e-3, C = 9.67e-5; k < 0.0015 (below detection)."""
     l2 = _um(lam) ** 2
     return 1.5713 + 4.83e-3 / l2 + 9.67e-5 / l2 ** 2 + 0j
@@ -460,7 +460,7 @@ register("AlInN", alinn, "AlxIn1-xN", "Nitrides", "x (Al)", None, x_range=(0, 1)
 register("Sapphire_c", al2o3_sapphire, "Sapphire (c-plane substrate)", "Nitrides",
          reference="I. H. Malitson and M. J. Dodge, J. Opt. Soc. Am. 62, 1405 (1972), ordinary ray.",
          notes="c-plane Al2O3 substrate for GaN. At normal incidence light travels along the c axis, so every "
-               "polarisation sees the ordinary index. Same data as Al2O3 sapphire under Dielectrics.",
+               "polarization sees the ordinary index. Same data as Al2O3 sapphire under Dielectrics.",
          valid_nm=(200, 5500), bandgap=lambda x=0, y=0: 8.8)
 register("SiO2", sio2, "SiO2", "Dielectrics", reference="I. H. Malitson, J. Opt. Soc. Am. 55, 1205 (1965).",
          notes="Fused silica bulk. Deposited films may differ by ~0.01-0.02.", default_type="dielectric")
@@ -486,9 +486,9 @@ register("Al2O3", al2o3_sapphire, "Al2O3 sapphire", "Dielectrics",
 register("Al2O3_film", lambda lam, x=0, y=0: _table(T.AL2O3_FILM, lam), "Al2O3 (film)", "Dielectrics",
          reference="R. Boidin et al., Ceramics International 42, 1177 (2016).", notes="Amorphous PLD film.",
          default_type="dielectric")
-register("AlOx", alox_knopp, "AlOx (oxidised AlGaAs)", "Dielectrics",
+register("AlOx", alox_knopp, "AlOx (oxidized AlGaAs)", "Dielectrics",
          reference="K. J. Knopp, R. P. Mirin, D. H. Christensen, K. A. Bertness, A. Roshko, R. A. Synowicki, "
-                   "Appl. Phys. Lett. 73, 3512 (1998) (ellipsometry, Cauchy fit, oxidised crystalline Al0.98Ga0.02As).",
+                   "Appl. Phys. Lett. 73, 3512 (1998) (ellipsometry, Cauchy fit, oxidized crystalline Al0.98Ga0.02As).",
          notes="n = 1.5713 + 4.83e-3/l^2 + 9.67e-5/l^4 (l in um): 1.598 at 450 nm, 1.583 at 650 nm, 1.576 at 980 nm, "
                "1.574 at 1300 nm. No measurable absorption (k < 0.0015). The authors saw ~0.015 (about 0.5%) variation "
                "between samples, and other reports give 1.55-1.6 (MacDougal et al., IEEE JSTQE 3, 905 (1997); "
@@ -498,7 +498,7 @@ register("AlOx", alox_knopp, "AlOx (oxidised AlGaAs)", "Dielectrics",
          valid_nm=(240, 1700), default_type="oxide")
 register("ITO", ito, "ITO (indium tin oxide)", "Dielectrics",
          reference="R. A. Synowicki, Thin Solid Films 313-314, 394 (1998), Fig. 3(a), \"bottom of film\" index of an "
-                   "RF-sputtered ITO film annealed at 350 C (digitised from the figure, about +/-0.01).",
+                   "RF-sputtered ITO film annealed at 350 C (digitized from the figure, about +/-0.01).",
          notes="Real index only (k = 0): enter the absorption alpha (cm^-1) for your deposition (sputtered, e-beam, "
                "annealed). n = 2.04 at 450 nm, 1.90 at 600 nm, 1.54 at 980 nm. Cross-check: n = 1.89 at ~600 nm "
                "for a 17 nm film (Moerland and Hoogenboom, Optica 3, 112 (2016)). ITO optical constants depend "

@@ -106,7 +106,7 @@ def write_vrt(s: Structure, colors=None, threshold_gain=0.0) -> bytes:
     for it in reversed(s.stack):
         w.item(it)
     # empty "Extra" area
-    w.out += struct.pack("<H", 0) + struct.pack("<4i", 0, 0, 0, 0) + b"\x00\x00\x7f\x7f\x7f\x00"   # count, rect, flags, colour
+    w.out += struct.pack("<H", 0) + struct.pack("<4i", 0, 0, 0, 0) + b"\x00\x00\x7f\x7f\x7f\x00"   # count, rect, flags, color
     w.out += struct.pack("<i", 1) + _name("Group") + struct.pack("<4i", 16, 36, 258, 585)
     # boundaries (embedded objects, no class tag)
     w.y = 175

@@ -38,7 +38,7 @@ the external differential efficiency is η<sub>d</sub> = η<sub>i</sub> × RT tr
 Bottom DBR groups; 1.0 is a one-wavelength cavity). A collapsed section at the end of the table, <i>Hand-calculation cross-check</i>, also follows the ECE 577 notes (“Vertical Gain and Loss Definitions”) and Coldren &amp; Corzine Appendix 7.
 Coldren &amp; Corzine give the penetration depth of a quarter-wave mirror in closed form</p>
 <span class="eq">m<sub>eff</sub> = tanh[m ln(n<sub>2</sub>/n<sub>1</sub>)] / tanh[ln(n<sub>2</sub>/n<sub>1</sub>)],   L<sub>eff</sub> = ½ m<sub>eff</sub> Λ [1/(1+r²) − 1/(2m<sub>eff</sub>)]</span>
-<p>measured from the first low-index layer. A7.25 is exact, but it measures the phase delay of a wave travelling at the mirror's average index
+<p>measured from the first low-index layer. A7.25 is exact, but it measures the phase delay of a wave traveling at the mirror's average index
 n̄ = λ/2Λ. Measured in the cavity medium next to the mirror instead, the same delay corresponds to a length shorter by n̄/n<sub>cav</sub>
 (about 9% for AlAs/GaAs mirrors next to GaAs). The main Results table (Mirrors section) lists the depths computed from the actual
 reflection phase, ½|dφ/dβ| with β = 2πn<sub>cav</sub>/λ, which also cover mirrors that are not ideal quarter-wave stacks or that start with a
@@ -88,11 +88,11 @@ layer's band gap against the new photon energy: passive layers at or within 0.1 
 (not the mirrors) sets where the gain is.</p>
 <h3>Graded DBR interfaces</h3>
 <p>A periodic group (e.g. an Al<sub>0.90</sub>Ga<sub>0.10</sub>As/GaAs DBR) can have graded interfaces, set in the group editor: <i>linear</i> or <i>bi-parabolic</i> (two parabolas, S-shaped, zero slope at both ends),
-a grade thickness per interface and the number of sub-layers. Each interface inside the group, including those between periods, is replaced by a composition ramp centred on it
-(each neighbour gives up half the grade thickness); the group's outer faces stay abrupt. The ramp is drawn as equal-thickness steps whose composition follows the profile, so the
+a grade thickness per interface and the number of sub-layers. Each interface inside the group, including those between periods, is replaced by a composition ramp centered on it
+(each neighbor gives up half the grade thickness); the group's outer faces stay abrupt. The ramp is drawn as equal-thickness steps whose composition follows the profile, so the
 transfer matrix sees the real index profile; doping and absorption come from the nearer layer. With <i>Keep Bragg period</i> (default) the uniform parts of the layers are scaled by one
-factor so a period keeps its optical thickness at λ<sub>design</sub>, which keeps the stopband centred. Grading lowers the index contrast seen by the wave, so a graded mirror needs more
-pairs for the same reflectance. The DBR design tab has the same option. The Coldren penetration-depth and analytic-R formulas assume abrupt layers and are labelled so;
+factor so a period keeps its optical thickness at λ<sub>design</sub>, which keeps the stopband centered. Grading lowers the index contrast seen by the wave, so a graded mirror needs more
+pairs for the same reflectance. The DBR design tab has the same option. The Coldren penetration-depth and analytic-R formulas assume abrupt layers and are labeled so;
 the transfer-matrix values include the grading. Old Vertical files get the explicit graded layers.</p>
 <h3>Cavity tuning (Vertical's Marks / Force Wave)</h3>
 <p>Tick <i>Marked</i> on the layers that may change (for example the two cavity spacers), then press <b>Tune cavity</b>. All marked thicknesses are scaled by a
@@ -127,7 +127,7 @@ Objects left in Vertical's “Extra” area are ignored. Indices are kept fixed 
 <span class="eq">from vcsel_sim.vrt import read_vrt<br>from vcsel_sim.laser import analyze, reflectance_spectrum<br>s = read_vrt(open("design.vrt","rb").read())<br>a = analyze(s); print(a.threshold_gain, a.wavelength)</span>
 
 <h2>Building the stack visually</h2>
-<p>The stack panel has two views. <b>☰ List</b> is the tree, as in Vertical. <b>▤ Diagram</b> draws the stack as blocks, with block height following layer thickness (or equal heights), each group drawn once with its repeat count, and a to-scale strip of the whole wafer on the right (every repeat drawn; the blue bar marks the selection). Click a block or the strip to select it and open its editor. Drag blocks to reorder them, drag a layer onto a group header to put it inside the group, and drag the chips at the top (layer, DBR pairs, QW + barrier, spacer, empty group, oxide) into the stack to add new pieces. ⇔ widens the panel, and <b>Hide</b> on the properties panel gives the stack the full height. <b>Heights: fit panel</b> (default) shrinks the blocks so the whole stack is visible without scrolling. <b>PNG</b> / <b>SVG</b> download a labelled drawing of the stack (each group drawn once with ×N). The toolbar buttons (duplicate, move, delete) work in both views.</p>
+<p>The stack panel has two views. <b>☰ List</b> is the tree, as in Vertical. <b>▤ Diagram</b> draws the stack as blocks, with block height following layer thickness (or equal heights), each group drawn once with its repeat count, and a to-scale strip of the whole wafer on the right (every repeat drawn; the blue bar marks the selection). Click a block or the strip to select it and open its editor. Drag blocks to reorder them, drag a layer onto a group header to put it inside the group, and drag the chips at the top (layer, DBR pairs, QW + barrier, spacer, empty group, oxide) into the stack to add new pieces. ⇔ widens the panel, and <b>Hide</b> on the properties panel gives the stack the full height. <b>Heights: fit panel</b> (default) shrinks the blocks so the whole stack is visible without scrolling. <b>PNG</b> / <b>SVG</b> download a labeled drawing of the stack (each group drawn once with ×N). The toolbar buttons (duplicate, move, delete) work in both views.</p>
 <p>While the layer editor is open, the layer or group being edited is marked by a faint blue band on the Field &amp; index plot.</p>
 <h2>Plots</h2>
 <p>The bar above each plot has <b>Zoom</b> (drag a box), <b>Pan</b>, <b>+</b> / <b>−</b>, <b>Reset</b> and <b>PNG</b> / <b>SVG</b> export (PNG at 4× resolution). Double-clicking inside a plot does the same as Reset.
