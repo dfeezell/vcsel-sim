@@ -353,6 +353,18 @@ def hfo2(lam, x=0.0, y=0.0):
     return 1.875 + 6.28e-3 / l ** 2 + 5.80e-4 / l ** 4 + 0j
 
 
+def alox_knopp(lam, x=0.0, y=0.0):
+    """K. J. Knopp et al., Appl. Phys. Lett. 73, 3512 (1998): wet-oxidised crystalline Al0.98Ga0.02As,
+    Cauchy n = A + B/l^2 + C/l^4 (l in um), A = 1.5713, B = 4.83e-3, C = 9.67e-5; k < 0.0015 (below detection)."""
+    l2 = _um(lam) ** 2
+    return 1.5713 + 4.83e-3 / l2 + 9.67e-5 / l2 ** 2 + 0j
+
+
+def ito(lam, x=0.0, y=0.0):
+    """ITO real index from R. A. Synowicki, Thin Solid Films 313-314, 394 (1998), Fig. 3(a) (bottom of film), k = 0."""
+    return np.real(_table(T.ITO_SYNOWICKI, lam)) + 0j
+
+
 def constant(value):
     def f(lam, x=0.0, y=0.0):
         return np.full(np.shape(np.asarray(lam, float)), complex(value))
@@ -474,11 +486,27 @@ register("Al2O3", al2o3_sapphire, "Al2O3 sapphire", "Dielectrics",
 register("Al2O3_film", lambda lam, x=0, y=0: _table(T.AL2O3_FILM, lam), "Al2O3 (film)", "Dielectrics",
          reference="R. Boidin et al., Ceramics International 42, 1177 (2016).", notes="Amorphous PLD film.",
          default_type="dielectric")
-register("AlOx", constant(1.60), "AlOx (oxidised AlGaAs)", "Dielectrics",
-         reference="Typical value for wet-oxidised Al(0.98)GaAs, n ~ 1.55-1.65 (e.g. Choquette et al., "
-                   "IEEE JSTQE 3, 916 (1997)).",
-         notes="Constant n = 1.60. Use a fixed index if you have a measured value for your process.",
-         default_type="oxide")
+register("AlOx", alox_knopp, "AlOx (oxidised AlGaAs)", "Dielectrics",
+         reference="K. J. Knopp, R. P. Mirin, D. H. Christensen, K. A. Bertness, A. Roshko, R. A. Synowicki, "
+                   "Appl. Phys. Lett. 73, 3512 (1998) (ellipsometry, Cauchy fit, oxidised crystalline Al0.98Ga0.02As).",
+         notes="n = 1.5713 + 4.83e-3/l^2 + 9.67e-5/l^4 (l in um): 1.598 at 450 nm, 1.583 at 650 nm, 1.576 at 980 nm, "
+               "1.574 at 1300 nm. No measurable absorption (k < 0.0015). The authors saw ~0.015 (about 0.5%) variation "
+               "between samples, and other reports give 1.55-1.6 (MacDougal et al., IEEE JSTQE 3, 905 (1997); "
+               "Choquette et al., IEEE JSTQE 3, 916 (1997)). The layer shrinks on oxidation (about 7% for "
+               "Al0.98Ga0.02As and 12-13% for AlAs, Choquette et al.), so enter the oxide's own thickness. For a "
+               "measured value for your process, set Index source = Fixed n, k.",
+         valid_nm=(240, 1700), default_type="oxide")
+register("ITO", ito, "ITO (indium tin oxide)", "Dielectrics",
+         reference="R. A. Synowicki, Thin Solid Films 313-314, 394 (1998), Fig. 3(a), \"bottom of film\" index of an "
+                   "RF-sputtered ITO film annealed at 350 C (digitised from the figure, about +/-0.01).",
+         notes="Real index only (k = 0): enter the absorption alpha (cm^-1) for your deposition (sputtered, e-beam, "
+               "annealed). n = 2.04 at 450 nm, 1.90 at 600 nm, 1.54 at 980 nm. Cross-check: n = 1.89 at ~600 nm "
+               "for a 17 nm film (Moerland and Hoogenboom, Optica 3, 112 (2016)). ITO optical constants depend "
+               "strongly on deposition and carrier density, and films are graded: the top of Synowicki's film is "
+               "about 0.06 lower at 600 nm. Above ~1100 nm the index falls quickly and free-carrier absorption "
+               "becomes very large (metal-like beyond ~1300 nm), so use it there with care. For a measured value set "
+               "Index source = Fixed n, k.",
+         valid_nm=(330, 1700), default_type="dielectric")
 register("Air", constant(1.0), "Air / vacuum", "Other", reference="n = 1", default_type="other")
 register("Generic", constant(3.5), "Generic (fixed index)", "Other",
          reference="User-defined", notes="Enter n and k directly (no dispersion; n is the same at every wavelength).", default_type="other")

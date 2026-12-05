@@ -364,3 +364,15 @@ def test_design_checks():
     assert any("outside" in w for w in json.loads(api.run_analysis(json.dumps(s.to_dict())))["results"]["warnings"])
     s = templates.gaas_980(); s.stack[2].children[1].thickness = 0
     assert "zero thickness" in json.loads(api.run_analysis(json.dumps(s.to_dict())))["error"]
+
+
+def test_alox_knopp_and_ito_synowicki():
+    from vcsel_sim import materials as m
+    # Knopp et al., APL 73, 3512 (1998), Cauchy fit (crystalline oxide)
+    for lam, n in ((450, 1.5975), (980, 1.5764), (1300, 1.5742)):
+        assert abs(m.index("AlOx", lam).real - n) < 5e-4
+        assert m.index("AlOx", lam).imag == 0
+    # Synowicki, Thin Solid Films 313-314, 394 (1998), Fig. 3(a), bottom of film (digitised)
+    for lam, n in ((450, 2.04), (600, 1.90), (980, 1.54), (1300, 1.04)):
+        assert abs(m.index("ITO", lam).real - n) < 0.01
+        assert m.index("ITO", lam).imag == 0

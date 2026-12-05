@@ -309,7 +309,8 @@ a = analyze(s); print(a.threshold_gain, a.wavelength)</p>
   <li><b>AlGaAs (Gehrsitz).</b> Accurate to about 10⁻³ below the direct gap, temperature dependent (dn/dT ≈ 2.6–3.5×10⁻⁴ K⁻¹ for GaAs near 1 µm). Not defined at and above the gap, so absorbing GaAs contact or substrate layers should stay on the Afromowitz model. Layers given in waves are converted to nm at 23 °C so they stay physically fixed when T changes; thermal expansion (~6×10⁻⁶ K⁻¹) is not included.</li>
   <li><b>InGaAs (Takagi)</b> is real-index only (no absorption), intended for strained quantum wells.</li>
   <li><b>Nitrides</b> use the Adachi (1982) model with fitted parameters, for light polarized in the c-plane (ordinary index), appropriate for c-plane VCSELs.</li>
-  <li><b>AlOx</b> uses a typical fixed value (n ≈ 1.60) for wet-oxidised Al<sub>0.98</sub>Ga<sub>0.02</sub>As.</li>
+  <li><b>AlOx</b> uses the ellipsometry Cauchy fit of Knopp et al. (1998) for wet-oxidised crystalline Al<sub>0.98</sub>Ga<sub>0.02</sub>As, n = 1.5713 + 4.83×10⁻³/λ² + 9.67×10⁻⁵/λ⁴ (λ in µm): 1.598 at 450 nm, 1.576 at 980 nm. Samples varied by about 0.015, and reflectance fits give about 1.55 (MacDougal et al. 1997). The layer shrinks on oxidation (about 7% for Al<sub>0.98</sub>Ga<sub>0.02</sub>As, 12–13% for AlAs; Choquette et al. 1997), so enter the oxide's own thickness.</li>
+  <li><b>ITO</b> is a real index only (k = 0), digitised (±0.01) from the “bottom of film” curve of Synowicki (1998) for an RF-sputtered film annealed at 350 °C: 2.04 at 450 nm, 1.90 at 600 nm, 1.54 at 980 nm (Moerland &amp; Hoogenboom 2016 give 1.89 near 600 nm for a 17 nm film). Enter the absorption α for your deposition process. ITO depends strongly on deposition and carrier density and is often graded, and above ~1100 nm the index falls quickly while free-carrier absorption becomes very large, so a measured fixed n, k is better there.</li>
 </ul>
 
 <h1>13. Absorption from doping</h1>
