@@ -571,7 +571,7 @@ function gradeForm(L, m, ni) {
     ${on ? `<label>${esc(m.x_label)} (bottom)</label><div class="pair"><input type="number" step="0.01" min="${m.x_range?.[0] ?? 0}" max="${m.x_range?.[1] ?? 1}" data-f="gr_x_bottom" value="${g.x_bottom}">${ni?.grade?.eg_bottom ? `<span class="hint">E<sub>g</sub>(Γ) = ${fmt(ni.grade.eg_bottom, 4)} eV (${fmt(1239.842 / ni.grade.eg_bottom, 4)} nm)</span>` : ""}</div>
     ${m.y_label ? `<label>${esc(m.y_label)} (bottom)</label><input type="number" step="0.01" data-f="gr_y_bottom" value="${g.y_bottom}">` : ""}
     <label>Profile</label><select data-f="gr_profile" ${dis}>${[["linear", "linear"], ["biparabolic", "bi-parabolic (S-shaped)"]].map(([v, l]) => `<option value="${v}" ${v === g.profile ? "selected" : ""}>${l}</option>`).join("")}</select>
-    <label>Steps</label><div class="pair"><input type="number" min="1" max="100" step="1" data-f="gr_steps" value="${g.steps}" ${dis}><span class="hint">equal-thickness sub-layers used in the calculation${ni ? ` (${fmt(ni.d / Math.max(+g.steps, 1), 4)} nm each)` : ""}; n = ${ni?.grade ? `${fmt(ni.grade.n_top, 5)} (top) → ${fmt(ni.grade.n_bottom, 5)} (bottom)` : "—"}</span></div>` : ""}`;
+    <label>Steps</label><div class="pair"><input type="number" min="1" max="100" step="1" data-f="gr_steps" value="${g.steps}" ${dis}><span class="hint">equal-thickness sub-layers used in the calculation${ni ? ` (${fmt(ni.d / Math.max(+g.steps, 1), 4)} nm each)` : ""}; n = ${ni?.grade ? `${fmt(ni.grade.n_top, 5)} (first step) → ${fmt(ni.grade.n_bottom, 5)} (last step)` : "—"}</span></div>` : ""}`;
 }
 /* ---- graded interfaces (group option) */
 const GRADE_DEF = { profile: "none", thickness_nm: 20, steps: 10, keep_period: true };
@@ -839,20 +839,20 @@ function selShapes(P) {
     fillcolor: "rgba(28,126,214,0.20)", line: { width: 1, color: "rgba(28,126,214,0.55)" }, layer: "below" });
   if (sel[0] === "top") { band(xmap(P.z[0], P), xmap(0, P)); return out; }
   if (sel[0] === "sub") { band(xmap(P.total_thickness, P), xmap(P.z[P.z.length - 1], P)); return out; }
-  // flatten the tree in the engine's order, remembering each layer's tree path
-  const paths = [];
+  // tree path of every layer item, by its depth-first index; the engine tags each calculated layer with
+  // that index ("node"), so graded groups and graded layers (several calculated layers per item) map correctly
+  const nodePath = [];
   const walk = (items, pre) => items.forEach((it, i) => {
     const q = [...pre, i];
-    if (it.kind === "group") { for (let k = 0; k < Math.max(+it.repeats || 0, 0); k++) walk(it.children, q); } else paths.push(q.join("/"));
+    if (it.kind === "group") walk(it.children, q); else nodePath.push(q.join("/"));
   });
   walk(S.design.stack, ["stack"]);
-  if (paths.length !== P.layers.length) return [];
   let run = null;                                   // merge neighboring selected layers into one band
-  paths.forEach((pth, j) => {
-    const hit = pth === key || pth.startsWith(key + "/");
-    const L = P.layers[j];
+  P.layers.forEach((L, j) => {
+    const pth = nodePath[L.node] ?? "";
+    const hit = pth !== "" && (pth === key || pth.startsWith(key + "/"));
     if (hit) run = run ? [run[0], L.z1] : [L.z0, L.z1];
-    if ((!hit || j === paths.length - 1) && run) { band(xmap(run[0], P), xmap(run[1], P)); run = null; }
+    if ((!hit || j === P.layers.length - 1) && run) { band(xmap(run[0], P), xmap(run[1], P)); run = null; }
   });
   return out;
 }

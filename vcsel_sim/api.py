@@ -398,8 +398,9 @@ def node_info(design_json):
                         ends = [complex(np.atleast_1d(subs[j][0].index(lam))[0]) for j in (0, -1)]
                         n = complex(sum(complex(np.atleast_1d(Ls.index(lam))[0]) for Ls, _ in subs) / len(subs))
                         gr = {"steps": len(subs), "n_top": ends[0].real, "n_bottom": ends[1].real,
-                              "eg_top": materials.bandgap(it.material, subs[0][0].x, subs[0][0].y),
-                              "eg_bottom": materials.bandgap(it.material, subs[-1][0].x, subs[-1][0].y)}
+                              "eg_top": materials.bandgap(it.material, it.x, it.y),      # at the two faces
+                              "eg_bottom": materials.bandgap(it.material, it.grade.get("x_bottom", it.x),
+                                                             it.grade.get("y_bottom", it.y))}
                     nodes.append({"d": it.physical_thickness(lam), "n": n.real, "k": n.imag, "grade": gr,
                                   "alpha": float(np.atleast_1d(it.alpha(lam))[0]),
                                   "fca": {"family": fam, "carrier": car, "ref": fca.reference(it.material, car, it.fca_model) if car else None,

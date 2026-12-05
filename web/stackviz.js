@@ -61,7 +61,7 @@ function diagramHTML(design, info, opts = {}) {
     const nTxt = gr ? `n ${fmt(gr.n_top, 4)}→${fmt(gr.n_bottom, 4)}` : `n ${fmt(ni.n, 4)}`;
     const tags = `${it.layer_type === "active" ? '<span class="badge active">active</span>' : ""}${it.marked ? '<span class="badge mark" title="marked for cavity tuning">λ</span>' : ""}`;
     return `<div class="dg-layer ${selKey === key ? "sel" : ""}" data-path="${key}" data-drop="layer" ${ed ? 'draggable="true"' : ""}
-        style="height:${h.toFixed(1)}px;background:${bg};color:${fg}" title="${esc(it.name)} — ${esc(matText(it))}, ${fmt(ni.d, 5)} nm, ${gr ? `computed as ${gr.steps} equal steps, n = ${fmt(gr.n_top, 5)} (top) to ${fmt(gr.n_bottom, 5)} (bottom)` : `n = ${fmt(ni.n, 5)}`}">
+        style="height:${h.toFixed(1)}px;background:${bg};color:${fg}" title="${esc(it.name)} — ${esc(matText(it))}, ${fmt(ni.d, 5)} nm, ${gr ? `computed as ${gr.steps} equal steps, n = ${fmt(gr.n_top, 5)} (first step) to ${fmt(gr.n_bottom, 5)} (last step)` : `n = ${fmt(ni.n, 5)}`}">
       <span class="dg-name">${subHTML(it.name)}</span>${tags}<span class="dg-meta">${(it.name || "").trim() === matText(it) ? "" : subHTML(matText(it)) + " · "}${fmt(ni.d, 4)} nm · ${nTxt}</span></div>`;
   }).join("");
   return `<div class="dg-wrap" style="padding-left:${maxD * LW}px">${bnd(design.top, "top", opts.labels?.[0] || "exit medium", info?.top)}<div class="dg-stack" data-path="stack">${walk(design.stack, ["stack"])}</div>${bnd(design.substrate, "sub", opts.labels?.[1] || "substrate", info?.substrate)}</div>`;

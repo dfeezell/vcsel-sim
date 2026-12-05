@@ -19,7 +19,7 @@ def layer_rows(s: Structure, wavelength=None):
         n = complex(L.index(lam)[()] if np.ndim(L.index(lam)) == 0 else L.index(lam))
         d = f.thickness_nm
         rows.append({
-            "index": i + 1, "path": f.path, "name": L.name, "material": L.material, "x": L.x, "y": L.y,
+            "index": i + 1, "node": f.node, "path": f.path, "name": L.name, "material": L.material, "x": L.x, "y": L.y,
             "type": L.layer_type, "doping_cm3": L.doping, "thickness_nm": d, "z_top_nm": z, "z_bottom_nm": z + d,
             "n": n.real, "k": n.imag, "absorption_cm": float(np.atleast_1d(L.alpha(lam))[0]),
             "optical_thickness_waves": n.real * d / lam, "group_role": f.group_role,
@@ -44,7 +44,7 @@ def index_profile(s: Structure, wavelength=None, outside=300.0):
     ns += [zsub.real, zsub.real]
     return {"z": zs, "n": ns, "total_thickness": tot, "wavelength": lam,
             "layers": [{"z0": r["z_top_nm"], "z1": r["z_bottom_nm"], "name": r["name"], "type": r["type"],
-                        "role": r["group_role"], "n": r["n"], "material": r["material"]} for r in rows]}
+                        "role": r["group_role"], "n": r["n"], "material": r["material"], "node": r["node"]} for r in rows]}
 
 
 def _csv(header, rows, comments=()):
@@ -62,7 +62,7 @@ def csv(s: Structure, kind, payload=None):
     payload = payload or {}
     if kind == "structure":
         rows = layer_rows(s, payload.get("wavelength"))
-        keys = list(rows[0].keys()) if rows else []
+        keys = [k for k in rows[0].keys() if k != "node"] if rows else []
         return _csv(keys, [[r[k] for k in keys] for r in rows],
                     [f"{s.name}", f"design wavelength {s.design_wavelength} nm",
                      f"top medium: {s.top.name}; substrate: {s.substrate.name}"])

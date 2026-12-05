@@ -258,6 +258,7 @@ def graded_periods(g: Group, lam):
             f = _grade_shape(prof, t)
             src = A if t < 0.5 else B
             L = copy.deepcopy(src)
+            L._src = i if t < 0.5 else (i + 1) % m      # which original layer this step belongs to (for the GUI)
             L.x = float(A.x + (B.x - A.x) * f)
             L.y = float(A.y + (B.y - A.y) * f)
             L.thickness, L.thickness_unit, L.marked = gt / ns, "nm", False
@@ -287,6 +288,7 @@ def graded_periods(g: Group, lam):
             top_cut = gt / 2 if (ok[i - 1] and (i > 0 or not first)) else 0.0
             bot_cut = gt / 2 if (ok[i] and (i < m - 1 or not last)) else 0.0
             L = copy.deepcopy(kids[i])
+            L._src = i
             # uniform part, scaled; edge layers keep their unscaled outer half
             d = (d0[i] - cut[i]) * f + (cut[i] - top_cut - bot_cut)
             L.thickness, L.thickness_unit = d, "nm"
@@ -326,6 +328,7 @@ class FlatLayer:
     group_role: str      # role of the innermost enclosing group with a role ("none" otherwise)
     top_group: str       # name of the outermost group (or "" for top-level layers)
     source: Optional[Layer] = None   # the stack item this layer comes from (a graded layer's sub-layers share it)
+    node: int = -1                   # depth-first index of that layer item in the unexpanded tree (GUI selection)
 
     @property
     def src(self) -> Layer:
@@ -349,6 +352,15 @@ class Structure:
     def flatten(self) -> List[FlatLayer]:
         out: List[FlatLayer] = []
         lam = self.design_wavelength
+        node = {}
+
+        def number(items):
+            for it in items:
+                if isinstance(it, Group):
+                    number(it.children)
+                else:
+                    node[id(it)] = len(node)
+        number(self.stack)
 
         def walk(items, prefix, role, top_group):
             for it in items:
@@ -358,15 +370,16 @@ class Structure:
                     if it.is_graded:
                         for k, per in enumerate(graded_periods(it, lam)):
                             for (L, d, lab) in per:
-                                out.append(FlatLayer(L, d, f"{prefix}{it.name}[{k + 1}]/{lab}", r, tg))
+                                src = it.children[getattr(L, "_src", 0)]
+                                out.append(FlatLayer(L, d, f"{prefix}{it.name}[{k + 1}]/{lab}", r, tg, None, node.get(id(src), -1)))
                         continue
                     for k in range(max(int(it.repeats), 0)):
                         walk(it.children, f"{prefix}{it.name}[{k + 1}]/", r, tg)
                 elif it.is_graded:
                     for (L, d) in it.sublayers(lam):
-                        out.append(FlatLayer(L, d, prefix + L.name, role, top_group, it))
+                        out.append(FlatLayer(L, d, prefix + L.name, role, top_group, it, node[id(it)]))
                 else:
-                    out.append(FlatLayer(it, it.physical_thickness(lam), prefix + it.name, role, top_group))
+                    out.append(FlatLayer(it, it.physical_thickness(lam), prefix + it.name, role, top_group, None, node[id(it)]))
 
         walk(self.stack, "", "none", "")
         return out
