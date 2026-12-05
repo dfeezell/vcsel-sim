@@ -413,3 +413,12 @@ def test_gan_440_stanley_meijo_template():
     r = json.loads(api.run_analysis(d))["results"]
     assert abs(r["wavelength"] - 440.1) < 0.5   # paper: 440.1 nm
     assert r["enhancement"] > 1.75   # wells centered on the peak
+
+
+def test_gan_418_meijo2024_template():
+    import json
+    from vcsel_sim import api
+    d = (EX / "gan_418nm_4lambda_meijo2024.vcsel.json").read_text()
+    r = json.loads(api.run_analysis(d))["results"]
+    assert abs(r["wavelength"] - 418) < 0.5   # paper: 417.7 nm, design 418 nm
+    assert r["enhancement"] > 1.55
