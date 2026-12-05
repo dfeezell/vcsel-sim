@@ -176,7 +176,13 @@ function parentList(path) {
 
 function setDesign(d, rerun = true) {
   S.design = d; tagIds(d.stack); S.collapsed.clear(); S.analysis = null; S.refl = null;
-  if (S.dbrAuto !== false && typeof dbrFromDesign === "function" && dbrFromDesign()) S.dbr = null;
+  // a newly loaded design always re-fills the DBR tab from its own mirrors; if the design has no mirror
+  // group for the current view (e.g. a top DBR only), switch to the mirror it does have
+  S.dbrAuto = true; S.dbr = null;
+  if (typeof dbrFromDesign === "function" && !dbrFromDesign()) {
+    const cur = $("#dbr-role").value, other = cur === "top_dbr" ? "bottom_dbr" : "top_dbr";
+    if (dbrFindGroup(d.stack, other)) { $("#dbr-role").value = other; dbrRoleLabels(); dbrFromDesign(); }
+  }
   S.sel = d.stack.length ? ["stack", 0] : ["top"];
   $("#design-lambda").value = d.design_wavelength;
   if (d.temperature == null) d.temperature = 23;
