@@ -221,7 +221,7 @@ function loadTemplate(name) {
   try {
     const file = TEMPLATE_FILES[name];
     if (file) {
-      fetch("examples/" + file).then((r) => r.json()).then((d) => setDesign(d)).catch((e) => toast(e.message, true));
+      fetch("examples/" + file, { cache: "no-cache" }).then((r) => r.json()).then((d) => setDesign(d)).catch((e) => toast(e.message, true));
       return;
     }
     setDesign(call("template", name).design);
