@@ -463,3 +463,9 @@ def test_inp_1550_sb_template():
     r = json.loads(api.run_analysis((EX / "inp_1550nm_sb_dbr_ucsb.vcsel.json").read_text()))["results"]
     assert abs(r["wavelength"] - 1550) < 0.5 and r["enhancement"] > 1.85
     assert 0.975 < r["R_bottom"] < 0.99           # measured bottom DBR transmission 1.2%; model 1.8%
+
+
+def test_inp_1310_sb_dissertation_template():
+    r = json.loads(api.run_analysis((EX / "inp_1310nm_sb_dbr_ucsb.vcsel.json").read_text()))["results"]
+    assert abs(r["wavelength"] - 1305.3) < 0.5        # published thicknesses; measured lasing 1304 nm
+    assert r["enhancement"] > 1.8 and r["ext_eff_bottom"] > 0.9

@@ -215,6 +215,7 @@ const TEMPLATE_FILES = {
   inp_1550_wf: "inp_1550nm_wafer_fused.vcsel.json",
   inp_1550_epi: "inp_1550nm_all_epi.vcsel.json",
   inp_1550_sb: "inp_1550nm_sb_dbr_ucsb.vcsel.json",
+  inp_1310_sb: "inp_1310nm_sb_dbr_ucsb.vcsel.json",
 };
 function loadTemplate(name) {
   try {
