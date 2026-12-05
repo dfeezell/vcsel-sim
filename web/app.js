@@ -1275,9 +1275,25 @@ $$("#tabs button").forEach((b) => b.addEventListener("click", () => {
   if (tab === "about") $("#about").innerHTML = window.ABOUT_HTML || "";
   window.dispatchEvent(new Event("resize"));
 }));
+// Submenus open on hover and close only after the pointer has been away for a moment, so a diagonal
+// move from "Templates" to its list (crossing other items or the gap) does not close it.
+const HOVER_MENUS = window.matchMedia("(hover: hover) and (min-width: 641px)");
+$$(".submenu").forEach((sm) => {
+  let t = null;
+  sm.addEventListener("mouseenter", () => {
+    if (!HOVER_MENUS.matches) return;
+    clearTimeout(t);
+    $$(".submenu.open").forEach((x) => { if (x !== sm) x.classList.remove("open"); });
+    sm.classList.add("open");
+  });
+  sm.addEventListener("mouseleave", () => {
+    if (!HOVER_MENUS.matches) return;
+    clearTimeout(t); t = setTimeout(() => sm.classList.remove("open"), 450);
+  });
+});
 document.addEventListener("click", (e) => {
   const sb = e.target.closest(".submenu-btn");
-  if (sb) { sb.parentElement.classList.toggle("open"); return; }
+  if (sb) { const sm = sb.parentElement; if (HOVER_MENUS.matches) sm.classList.add("open"); else sm.classList.toggle("open"); return; }
   if (!e.target.closest(".submenu") || e.target.closest("[data-act]")) $$(".submenu.open").forEach((x) => x.classList.toggle("open", false));
   const m = e.target.closest("[data-menu]");
   $$(".menu-list").forEach((l) => { if (!m || l.id !== "menu-" + m.dataset.menu) l.classList.remove("open"); });

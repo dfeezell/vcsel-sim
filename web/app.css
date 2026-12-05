@@ -77,12 +77,10 @@ input[type=number]:focus, input[type=text]:focus, select:focus { outline: 2px so
   border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 8px 24px rgba(16,24,40,.14);
   padding: 6px; z-index: 21; max-height: 80vh; overflow-y: auto;
 }
-.submenu:hover > .submenu-list, .submenu.open > .submenu-list { display: block; }
-.submenu:hover > .submenu-btn, .submenu.open > .submenu-btn { background: var(--accent-soft); }
+.submenu.open > .submenu-list { display: block; }
+.submenu.open > .submenu-btn { background: var(--accent-soft); }
 @media (max-width: 640px) {
   .submenu-list { position: static; box-shadow: none; border: 0; padding: 0 0 0 10px; min-width: 0; max-height: none; }
-  .submenu:hover > .submenu-list { display: none; }
-  .submenu.open > .submenu-list { display: block; }
 }
 .menu-sep { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; padding: 8px 10px 2px; }
 
