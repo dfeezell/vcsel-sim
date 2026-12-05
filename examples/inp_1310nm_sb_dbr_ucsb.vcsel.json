@@ -2,7 +2,7 @@
  "name": "1310 nm InP VCSEL, AlGaAsSb DBRs, TJ aperture (UCSB 2005)",
  "design_wavelength": 1310.0,
  "temperature": 23,
- "notes": "All-epitaxial 1310 nm InP VCSEL with Sb-based DBRs and a selectively etched tunnel-junction aperture, exactly as grown (D. F. Feezell, \"Long-wavelength vertical-cavity surface-emitting lasers with selectively etched thin apertures,\" Ph.D. dissertation, UCSB (2005), Fig. 4.7; D. Feezell, D. A. Buell, D. Lofgreen, M. Mehta, L. A. Coldren, IEEE J. Quantum Electron. 42, 494 (2006)). Bottom emitting through a semi-insulating InP substrate; >60% differential efficiency, 1.6 mW single mode, CW to 90 C, lasing at 1304 nm. Top: Au contact on a 23.5 nm Al0.30 AlGaAsSb phase layer and 39 periods of 103.28 nm Al0.95Ga0.05As0.51Sb0.49 / 91.8 nm Al0.30Ga0.70As0.53Sb0.47; intracavity contacted n-InP (40 nm 1e19 + 346.92 nm 5e17); 60/40 InAlGaAs tunnel junction (20 nm n++ 2e19, 15 nm p++ 2e20) and a 15 nm graded InAlAs aperture layer (modeled as one 80/20 InAlGaAs layer), at a standing-wave null; p-InP (50 nm 1e18, 62.98 nm 7e17, 60 nm 5e17); InAlAs (15 nm p 2e17 + 7.58 nm); 75/25 InAlGaAs SCH 42.7 nm; five 7 nm 18%-Al InAlGaAs wells with 5 nm 24%-Al barriers; 75/25 InAlGaAs SCH 42.6 nm + 20 nm n 5e17; n-InP (30 nm 1e19 + 582.15 nm 5e17); 204.05 nm undoped InP; bottom DBR of 25.5 periods of 91.38 nm Al0.30 AlGaAsSb / 103.28 nm AlAs0.51Sb0.49 (the text of Section 4.4 gives AlAsSb for the final growth; Fig. 4.7 labels it 95%). The aperture is lateral and not modeled in 1D. With these published thicknesses the model resonates at 1305.3 nm (measured lasing 1304 nm), with the tunnel junction on the null and the wells within 3 nm of the peak. The model's bottom DBR reflectivity is 98.2% versus the 99.5% design value, because the Adachi (1987) AlGaAsSb model underestimates the measured index contrast (0.41 vs 0.47 at 1550 nm). Well index from the InAlGaAs (Mondry) model, strain not modeled; doping as in the figure, with free-carrier absorption from the doping models. The two n-InP layers are marked for Tune cavity and Center wells.",
+ "notes": "All-epitaxial 1310 nm InP VCSEL with Sb-based DBRs and a selectively etched tunnel-junction aperture, as grown (D. F. Feezell, \"Long-wavelength vertical-cavity surface-emitting lasers with selectively etched thin apertures,\" Ph.D. dissertation, UCSB (2005), Fig. 4.7; D. Feezell, D. A. Buell, D. Lofgreen, M. Mehta, L. A. Coldren, IEEE J. Quantum Electron. 42, 494 (2006)). Bottom emitting through a semi-insulating InP substrate; >60% differential efficiency, 1.6 mW single mode, CW to 90 C, lasing at 1304 nm. Top: Au contact on a 23.5 nm Al0.30 AlGaAsSb phase layer and 39 periods of 103.28 nm Al0.95Ga0.05As0.51Sb0.49 / 91.8 nm Al0.30Ga0.70As0.53Sb0.47; intracavity contacted n-InP (40 nm 1e19 + 346.92 nm 5e17); 60/40 InAlGaAs tunnel junction (20 nm n++ 2e19, 15 nm p++ 2e20) and a 15 nm graded InAlAs aperture layer (modeled as one 80/20 InAlGaAs layer), at a standing-wave null; p-InP (50 nm 1e18, 62.98 nm 7e17, 60 nm 5e17); InAlAs (15 nm p 2e17 + 7.58 nm); 75/25 InAlGaAs SCH 39.58 nm (grown 42.7 nm); five 7 nm 18%-Al InAlGaAs wells with 5 nm 24%-Al barriers; 75/25 InAlGaAs SCH 45.72 nm (grown 42.6 nm) + 20 nm n 5e17; n-InP (30 nm 1e19 + 582.15 nm 5e17); 204.05 nm undoped InP; bottom DBR of 25.5 periods of 91.38 nm Al0.30 AlGaAsSb / 103.28 nm AlAs0.51Sb0.49 (the text of Section 4.4 gives AlAsSb for the final growth; Fig. 4.7 labels it 95%). The aperture is lateral and not modeled in 1D. With the published thicknesses the model puts the wells 2.9 nm below the standing-wave peak, so 3.12 nm was moved from the upper SCH to the lower SCH to center the wells on the peak; the cavity length is unchanged. The model resonates at 1305.3 nm (measured lasing 1304 nm), with the tunnel junction on the null and the wells on the peak. The model's bottom DBR reflectivity is 98.2% versus the 99.5% design value, because the Adachi (1987) AlGaAsSb model underestimates the measured index contrast (0.41 vs 0.47 at 1550 nm). Well index from the InAlGaAs (Mondry) model, strain not modeled; doping as in the figure, with free-carrier absorption from the doping models. The two n-InP layers are marked for Tune cavity and Center wells.",
  "top": {
   "kind": "layer",
   "x": 0,
@@ -330,7 +330,7 @@
    "color": null,
    "name": "75/25 InAlGaAs SCH",
    "material": "InAlGaAs",
-   "thickness": 42.7
+   "thickness": 39.58
   },
   {
    "kind": "group",
@@ -418,7 +418,7 @@
    "color": null,
    "name": "75/25 InAlGaAs SCH",
    "material": "InAlGaAs",
-   "thickness": 42.6
+   "thickness": 45.72
   },
   {
    "kind": "layer",
