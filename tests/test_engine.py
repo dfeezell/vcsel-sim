@@ -443,3 +443,10 @@ def test_real_index_only_drops_table_k_and_keeps_user_alpha():
     assert abs(n2.imag - 100.0 * 1e-7 * 418.0 / (4 * np.pi)) < 1e-12
     assert Layer.from_dict(L.to_dict()).real_index_only is True
     assert Layer.from_dict({"material": "Nb2O5"}).real_index_only is False   # old files keep the table k
+
+
+def test_gan_380_uv_xiamen2026_template():
+    src = (pathlib.Path(__file__).parent.parent / "examples" / "gan_380nm_uv_xiamen2026.vcsel.json").read_text()
+    r = json.loads(api.run_analysis(src))["results"]
+    assert abs(r["wavelength"] - 380.1) < 0.3 and r["enhancement"] > 1.55
+    assert 0.990 < r["R_top"] < 0.994            # paper: n-DBR T 0.777% at 380 nm

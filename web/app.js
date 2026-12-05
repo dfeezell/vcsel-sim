@@ -209,6 +209,7 @@ const TEMPLATE_FILES = {
   gan_450: "gan_450nm_vcsel.vcsel.json",
   gan_440_hp: "gan_440nm_10lambda_stanley_meijo.vcsel.json",
   gan_418_wpe: "gan_418nm_4lambda_meijo2024.vcsel.json",
+  gan_380_uv: "gan_380nm_uv_xiamen2026.vcsel.json",
   inp_1310_wf: "inp_1310nm_wafer_fused.vcsel.json",
   inp_1310_epi: "inp_1310nm_all_epi.vcsel.json",
   inp_1550_wf: "inp_1550nm_wafer_fused.vcsel.json",
