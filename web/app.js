@@ -150,7 +150,7 @@ async function boot() {
 /* ------------------------------------------------------------------ design model helpers */
 function newLayer(over = {}) {
   return Object.assign({ kind: "layer", name: "GaAs", material: "AlGaAs", x: 0, y: 0, thickness: 0.25, thickness_unit: "waves",
-    index_mode: "model", n_real: 3.5, n_imag: 0, absorption: 0, absorption_mode: "manual", sigma_fc: null, layer_type: "undoped", doping: 0,
+    index_mode: "model", n_real: 3.5, n_imag: 0, real_index_only: false, absorption: 0, absorption_mode: "manual", sigma_fc: null, layer_type: "undoped", doping: 0,
     apertured: false, marked: false, color: null }, over);
 }
 function newGroup(over = {}) {
@@ -375,6 +375,7 @@ function matText(L) {
   let t = f || L.material;
   if (f && MODEL_TAG[L.material]) t += ` [${MODEL_TAG[L.material]}]`;
   if (L.index_mode === "fixed") t += " (fixed)";
+  else if (L.real_index_only) t += " (k = 0)";
   return t;
 }
 /* Is this layer name one the program made up (so it may follow composition changes)? */
@@ -522,7 +523,8 @@ function renderProps() {
       ${m.y_label ? `<label>${esc(m.y_label)}</label><input type="number" step="0.01" data-f="y" value="${it.y}">` : ""}
       <label>Index source</label>${it.material === "Generic" ? '<div class="hint">Fixed n, k (Generic has no material model)</div>' : `<div class="seg" data-seg="index_mode"><button data-v="model" class="${it.index_mode === "model" ? "on" : ""}">Material model</button><button data-v="fixed" class="${it.index_mode === "fixed" ? "on" : ""}">Fixed n, k</button></div>`}
       ${it.index_mode === "fixed" ? `<label>n (real)</label><input type="number" step="0.0001" data-f="n_real" value="${it.n_real}">` :
-        `<label>n at λ<sub>design</sub></label><div class="hint">${ni ? `${fmt(ni.n, 6)} + ${fmt(ni.k, 3)} i` : "—"}</div>`}
+        `<label>n at λ<sub>design</sub></label><div class="hint">${ni ? `${fmt(ni.n, 6)} + ${fmt(ni.k, 3)} i` : "—"}</div>
+        <label>Real index only</label><div class="pair"><input type="checkbox" data-f="real_index_only" ${it.real_index_only ? "checked" : ""}><span class="hint">ignore the material's k (set k = 0); enter your own loss as α or k below</span></div>`}
       <label>k (added)</label><div class="pair"><input type="number" step="0.0001" data-f="n_imag" value="${it.n_imag}"><span class="hint">extinction coeff., &gt;0 = loss</span></div>
       ${isBoundary ? "" : `<label>Thickness</label><div class="pair"><input type="number" step="any" data-f="thickness" value="${it.thickness}">
         <div class="seg" data-seg="thickness_unit"><button data-v="nm" class="${it.thickness_unit === "nm" ? "on" : ""}">nm</button><button data-v="waves" class="${it.thickness_unit === "waves" ? "on" : ""}">waves</button></div></div>

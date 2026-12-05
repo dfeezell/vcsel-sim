@@ -59,7 +59,10 @@ class _Writer:
         if L.index_mode == "fixed":                           # complex index without the absorption term
             n = complex(L.n_real, L.n_imag)
         else:
-            n = complex(np.asarray(materials.index(L.material, np.array([self.lam]), L.x, L.y))[0]) + 1j * L.n_imag
+            n = complex(np.asarray(materials.index(L.material, np.array([self.lam]), L.x, L.y))[0])
+            if L.real_index_only:
+                n = complex(n.real, 0.0)
+            n += 1j * L.n_imag
         if not np.isfinite(n.real):
             raise ValueError(f"layer '{L.name}': index undefined at {self.lam} nm (outside the material model's range)")
         active = L.layer_type == "active"

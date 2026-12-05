@@ -429,3 +429,17 @@ def test_meijo_gan_alinn_contrast():
     g = float(M.index("GaN_Miyoshi", 440).real); a = float(M.index("AlInN_Miyoshi", 440).real)
     assert abs(g - 2.442) < 0.003 and abs(a - 2.224) < 0.003
     assert abs((g - a) / g - 0.09) < 0.003          # Meijo: 9% contrast (Shibahara et al. 2026)
+
+
+def test_real_index_only_drops_table_k_and_keeps_user_alpha():
+    L = Layer(name="Nb2O5", material="Nb2O5", thickness=50, thickness_unit="nm")
+    n0 = complex(np.atleast_1d(L.index(418.0))[0])
+    assert n0.imag > 1e-4                                  # Lemarchand table has k near the band edge
+    L.real_index_only = True
+    n1 = complex(np.atleast_1d(L.index(418.0))[0])
+    assert n1.imag == 0 and n1.real == n0.real
+    L.absorption = 100.0                                   # user's own alpha, cm^-1
+    n2 = complex(np.atleast_1d(L.index(418.0))[0])
+    assert abs(n2.imag - 100.0 * 1e-7 * 418.0 / (4 * np.pi)) < 1e-12
+    assert Layer.from_dict(L.to_dict()).real_index_only is True
+    assert Layer.from_dict({"material": "Nb2O5"}).real_index_only is False   # old files keep the table k

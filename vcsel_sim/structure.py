@@ -38,6 +38,7 @@ class Layer:
     index_mode: str = "model"         # "model" -> materials database, "fixed" -> use n_real/n_imag
     n_real: float = 3.5
     n_imag: float = 0.0               # extinction coefficient kappa (>0 = loss), added to model value
+    real_index_only: bool = False     # model mode: drop the material table's k, so loss comes only from n_imag/alpha
     absorption: float = 0.0           # power absorption coefficient alpha in cm^-1 (>0 loss, <0 gain)
     layer_type: str = "undoped"       # see LAYER_TYPES; "active" layers receive the threshold gain
     doping: float = 0.0               # cm^-3 (magnitude); for Mg-doped nitrides the Mg concentration
@@ -65,7 +66,10 @@ class Layer:
         if self.index_mode == "fixed":
             n = np.full_like(lam, self.n_real, dtype=complex) + 1j * self.n_imag
         else:
-            n = materials.index(self.material, lam, self.x, self.y) + 1j * self.n_imag
+            n = materials.index(self.material, lam, self.x, self.y)
+            if self.real_index_only:
+                n = np.real(n) + 0j
+            n = n + 1j * self.n_imag
         alpha = self.alpha(lam) - (gain_cm if self.is_active else 0.0)
         if np.any(alpha != 0):
             n = n + 1j * alpha * 1e-7 * lam / (4 * np.pi)   # alpha [cm^-1] -> [nm^-1]
