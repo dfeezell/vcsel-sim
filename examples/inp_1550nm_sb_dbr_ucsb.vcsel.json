@@ -5,8 +5,8 @@
  "design_wavelength": 1550.0,
  "temperature": 23.0,
  "top": {
-  "name": "Air",
-  "material": "Air",
+  "name": "Au (top contact)",
+  "material": "Au",
   "x": 0,
   "y": 0,
   "thickness": 0,
@@ -152,7 +152,7 @@
    "material": "InP",
    "x": 0,
    "y": 0,
-   "thickness": 704.7146482029452,
+   "thickness": 704.77,
    "thickness_unit": "nm",
    "index_mode": "model",
    "n_real": 3.5,
@@ -218,7 +218,7 @@
    "material": "InAlGaAs",
    "x": 0.6,
    "y": 0,
-   "thickness": 61.399999999999636,
+   "thickness": 61.56,
    "thickness_unit": "nm",
    "index_mode": "model",
    "n_real": 3.5,
@@ -316,7 +316,7 @@
    "material": "InAlGaAs",
    "x": 0.6,
    "y": 0,
-   "thickness": 76.69999999999982,
+   "thickness": 76.55,
    "thickness_unit": "nm",
    "index_mode": "model",
    "n_real": 3.5,
@@ -360,7 +360,7 @@
    "material": "InP",
    "x": 0,
    "y": 0,
-   "thickness": 729.5633947455157,
+   "thickness": 729.63,
    "thickness_unit": "nm",
    "index_mode": "model",
    "n_real": 3.5,
@@ -454,5 +454,5 @@
    "kind": "layer"
   }
  ],
- "notes": "All-epitaxial 1550 nm InP VCSEL with Sb-based DBRs after S. Nakagawa, E. Hall, G. Almuneau, J. K. Kim, D. A. Buell, H. Kroemer, L. A. Coldren, \"1.55-um InP-lattice-matched VCSELs with AlGaAsSb-AlAsSb DBRs,\" IEEE J. Sel. Top. Quantum Electron. 7, 224 (2001) (UCSB; double intracavity contacted, CW to 88 C, 23% differential efficiency; also D. Feezell, Ph.D. dissertation, UCSB, Fig. 1.1). Published: grown in one MBE step on undoped InP; top and bottom DBRs of 30.5 and 21.5 periods of Al0.15Ga0.85As0.58Sb0.42 / AlAs0.56Sb0.44 (measured contrast 0.47, bottom DBR transmission 1.2%, bottom emitting through the substrate); undoped DBRs, current injected through 1.5-lambda n-InP claddings (Si 5e17) with 10 nm n+ InP contact layers (5e18); tunnel junction of 20 nm n++ InP (Si 3e19) and 20 nm p++ AlInAs (C 1e20) between the top InP and the active region; five strain-compensated InAlGaAs wells; 3.5-lambda cavity; all heavily doped layers (contacts and tunnel junction) at standing-wave nulls. The undercut active-region aperture is lateral and not modeled in 1D. Chosen here (not published): 7 nm wells and 5 nm barriers (the well index fixed at the real part of In0.53Al0.02Ga0.45As, k = 0, strain not modeled), In0.52Al0.29Ga0.19As SCH layers of 61.4 nm (above) and 76.7 nm (below) that put the tunnel junction and the bottom contact on nulls, and InP claddings of 704.7 and 729.6 nm (1.44 and 1.49 lambda) re-solved so the wells sit on a peak at 1550 nm; cavity 3.56 lambda. Indices: AlGaAsSb from the Adachi (1987) model, which gives a contrast of 0.41 for this pair (measured 0.47), so the model's bottom DBR transmits 1.8% instead of 1.2%."
+ "notes": "All-epitaxial 1550 nm InP VCSEL with Sb-based DBRs after S. Nakagawa, E. Hall, G. Almuneau, J. K. Kim, D. A. Buell, H. Kroemer, L. A. Coldren, \"1.55-um InP-lattice-matched VCSELs with AlGaAsSb-AlAsSb DBRs,\" IEEE J. Sel. Top. Quantum Electron. 7, 224 (2001) (UCSB; double intracavity contacted, CW to 88 C, 23% differential efficiency; also D. Feezell, Ph.D. dissertation, UCSB, Fig. 1.1). Bottom emitting; a Au top contact is included (the top mirror is R = 0.9997 either way). Published: grown in one MBE step on undoped InP; top and bottom DBRs of 30.5 and 21.5 periods of Al0.15Ga0.85As0.58Sb0.42 / AlAs0.56Sb0.44 (measured contrast 0.47, bottom DBR transmission 1.2%, bottom emitting through the substrate); undoped DBRs, current injected through 1.5-lambda n-InP claddings (Si 5e17) with 10 nm n+ InP contact layers (5e18); tunnel junction of 20 nm n++ InP (Si 3e19) and 20 nm p++ AlInAs (C 1e20) between the top InP and the active region; five strain-compensated InAlGaAs wells; 3.5-lambda cavity; all heavily doped layers (contacts and tunnel junction) at standing-wave nulls. The undercut active-region aperture is lateral and not modeled in 1D. Chosen here (not published): 7 nm wells and 5 nm barriers (the well index fixed at the real part of In0.53Al0.02Ga0.45As, k = 0, strain not modeled), In0.52Al0.29Ga0.19As SCH layers of 61.56 nm (above) and 76.55 nm (below) that put the tunnel junction and the bottom contact on nulls, and InP claddings of 704.77 and 729.63 nm (1.44 and 1.49 lambda) re-solved with the Au top so the wells sit on a peak at 1550 nm; cavity 3.56 lambda. Indices: AlGaAsSb from the Adachi (1987) model, which gives a contrast of 0.41 for this pair (measured 0.47), so the model's bottom DBR transmits 1.8% instead of 1.2%."
 }
