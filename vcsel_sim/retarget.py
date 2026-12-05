@@ -362,7 +362,10 @@ def center_wells(structure: Structure, target=None, iters=10):
             fd = enh(d)[0]
     best = 0.5 * (a_ + b_)
     e1, t = enh(best)
-    if e1 < 0 or e1 < e0 - 1e-9:
+    if e0 > 0 and e1 < e0 + 1e-9:
+        # the wells were already on the peak (the search cannot beat the starting point): keep the design as it was
+        e1, t = enh(1.0)
+    if e1 < 0:
         for L, t0 in baseA + baseB:
             L.thickness = t0
         raise ValueError("Could not center the wells with these layers (the lower marked layer cannot restore the "

@@ -206,6 +206,10 @@ function setDesign(d, rerun = true) {
   changed(rerun);
 }
 const TEMPLATE_FILES = {
+  gaas_940_mj: "gaas_940nm_15junction_xiao2024.vcsel.json",
+  gaas_850_hs: "gaas_850nm_high_speed_chalmers.vcsel.json",
+  gaas_795_rb: "gaas_795nm_rb_single_mode_ciomp2022.vcsel.json",
+  gaas_680_red: "gaas_680nm_red_algainp_nycu2022.vcsel.json",
   gan_450: "gan_450nm_vcsel.vcsel.json",
   gan_440_hp: "gan_440nm_10lambda_stanley_meijo.vcsel.json",
   gan_418_wpe: "gan_418nm_4lambda_meijo2024.vcsel.json",

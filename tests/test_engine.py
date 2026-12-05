@@ -469,3 +469,46 @@ def test_inp_1310_sb_dissertation_template():
     r = json.loads(api.run_analysis((EX / "inp_1310nm_sb_dbr_ucsb.vcsel.json").read_text()))["results"]
     assert abs(r["wavelength"] - 1310) < 0.2          # re-tuned from the as-grown 1305 nm (measured 1304 nm)
     assert r["enhancement"] > 1.8 and r["ext_eff_bottom"] > 0.9
+
+
+def _centered(d, R, kind, pred, win=60):
+    import numpy as np
+    z, E = np.array(R["field"]["z"]), np.array(R["field"]["E2"])
+    rows = [l for l in json.loads(api.layer_table(json.dumps(d)))["layers"] if pred(l)]
+    out = []
+    for l in rows:
+        c = (l["z_top_nm"] + l["z_bottom_nm"]) / 2
+        m = (z > c - win) & (z < c + win)
+        zz = z[m][np.argmax(E[m]) if kind == "max" else np.argmin(E[m])]
+        out.append(zz - c)
+    return out
+
+
+@pytest.mark.parametrize("f,lam", [("gaas_680nm_red_algainp_nycu2022", 680), ("gaas_795nm_rb_single_mode_ciomp2022", 795),
+                                   ("gaas_850nm_high_speed_chalmers", 850), ("gaas_940nm_15junction_xiao2024", 940)])
+def test_gaas_published_templates(f, lam):
+    s = (EX / (f + ".vcsel.json")).read_text()
+    d = json.loads(s)
+    R = json.loads(api.run_analysis(s, json.dumps({"spacing_passive": 0.1, "spacing_active": 0.1})))
+    r = R["results"]
+    assert abs(r["wavelength"] - lam) < 0.1 and r["enhancement"] > 1.75
+    # every oxide layer sits on a standing-wave null
+    assert all(abs(o) < 2.0 for o in _centered(d, R, "min", lambda l: "oxide" in l["name"], 30))
+    if "15junction" in f:
+        assert sum(1 for l in json.loads(api.layer_table(s))["layers"] if l["type"] == "active") == 45
+        import numpy as np
+        z, E = np.array(R["field"]["z"]), np.array(R["field"]["E2"])
+        for l in json.loads(api.layer_table(s))["layers"]:
+            if "n++" in l["name"]:          # tunnel-junction interface (n++ / p++) on a null
+                c = l["z_bottom_nm"]
+                m = (z > c - 20) & (z < c + 20)
+                assert abs(z[m][np.argmin(E[m])] - c) < 2.0
+
+
+def test_center_wells_keeps_an_already_centered_design():
+    s = (EX / "gaas_795nm_rb_single_mode_ciomp2022.vcsel.json").read_text()
+    c = json.loads(api.center_wells(s, 795.0))
+    assert c["ok"]
+    rep = c["report"]
+    assert rep["enhancement_after"] >= rep["enhancement_before"] - 1e-9
+    assert all(abs(a["new"] - a["old"]) < 0.01 for a in rep["above"])
