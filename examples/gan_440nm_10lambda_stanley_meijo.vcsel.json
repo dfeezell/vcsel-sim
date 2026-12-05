@@ -27,7 +27,7 @@
  },
  "substrate": {
   "name": "GaN substrate",
-  "material": "GaN",
+  "material": "GaN_Miyoshi",
   "x": 0,
   "y": 0,
   "thickness": 0,
@@ -143,10 +143,10 @@
   },
   {
    "name": "p-GaN",
-   "material": "GaN",
+   "material": "GaN_Miyoshi",
    "x": 0,
    "y": 0,
-   "thickness": 82.09173459290693,
+   "thickness": 84.3623426318508,
    "thickness_unit": "nm",
    "index_mode": "model",
    "n_real": 3.5,
@@ -214,7 +214,7 @@
     },
     {
      "name": "GaN barrier",
-     "material": "GaN",
+     "material": "GaN_Miyoshi",
      "x": 0,
      "y": 0,
      "thickness": 4,
@@ -237,10 +237,10 @@
   },
   {
    "name": "n-GaN",
-   "material": "GaN",
+   "material": "GaN_Miyoshi",
    "x": 0,
    "y": 0,
-   "thickness": 1563.3221529178354,
+   "thickness": 1599.764039654044,
    "thickness_unit": "nm",
    "index_mode": "model",
    "n_real": 3.5,
@@ -252,7 +252,7 @@
    "sigma_fc": null,
    "fca_model": "",
    "apertured": false,
-   "marked": true,
+   "marked": false,
    "color": null,
    "kind": "layer"
   },
@@ -265,9 +265,9 @@
    "color": null,
    "children": [
     {
-     "name": "Al0.82In0.18N",
-     "material": "AlInN",
-     "x": 0.82,
+     "name": "Al0.836In0.164N",
+     "material": "AlInN_Miyoshi",
+     "x": 0,
      "y": 0,
      "thickness": 0.25,
      "thickness_unit": "waves",
@@ -287,7 +287,7 @@
     },
     {
      "name": "GaN",
-     "material": "GaN",
+     "material": "GaN_Miyoshi",
      "x": 0,
      "y": 0,
      "thickness": 0.25,
@@ -309,5 +309,5 @@
    ]
   }
  ],
- "notes": "High-power blue VCSEL after M. Kuramoto, S. Kobayashi, T. Akagi, K. Tazawa, K. Tanaka, T. Saito, T. Takeuchi, \"High-Power GaN-Based Vertical-Cavity Surface-Emitting Lasers with AlInN/GaN Distributed Bragg Reflectors,\" Appl. Sci. 9, 416 (2019) (Stanley Electric and Meijo University; 15.7 mW CW, 8.9% wall-plug efficiency, lasing at 440.1 nm, 10-lambda device of Sec. 3). Published layers: 41-pair AlInN/GaN bottom DBR on a GaN substrate (output side), 1570 nm n-GaN, five 3 nm InGaN wells with 4 nm GaN barriers, 20 nm p-Al0.15Ga0.85N electron-blocking layer, 75 nm p-GaN, 20 nm ITO, 38 nm Nb2O5 spacer and a 10.5-pair SiO2/Nb2O5 top DBR (modeled as the Nb2O5 spacer plus 10 SiO2/Nb2O5 pairs, SiO2 next to the spacer; this order puts the wells on a peak and the ITO near a null). With the published 75 nm p-GaN and 1570 nm n-GaN, this model puts the standing-wave peak 6.4 nm below the center of the wells (toward the substrate); here the p-GaN is 82.1 nm and the n-GaN 1563.3 nm, which centers the peak on the wells and keeps the resonance at 440 nm (the difference likely comes from small differences between the model indices and the real layers). The 20 nm buried SiO2 aperture is lateral and not modeled in 1D. Not given in the paper and assumed here: lattice-matched Al0.82In0.18N, In0.15Ga0.85N wells, doping (n-GaN 5e18, p-layers 1e19 cm^-3 Mg), quarter-wave DBR layers at 440 nm, and ITO absorption 500 cm^-1 (measured at 410 nm, Feezell et al., APL 90, 181128 (2007)). With these, the model gives lasing at 440.0 nm and alpha_i of about 27 cm^-1; the paper reports 23 cm^-1 for its 4.5-lambda buried-SiO2 device (Sec. 2)."
+ "notes": "High-power blue VCSEL after M. Kuramoto, S. Kobayashi, T. Akagi, K. Tazawa, K. Tanaka, T. Saito, T. Takeuchi, \"High-Power GaN-Based Vertical-Cavity Surface-Emitting Lasers with AlInN/GaN Distributed Bragg Reflectors,\" Appl. Sci. 9, 416 (2019) (Stanley Electric and Meijo University; 15.7 mW CW, 8.9% wall-plug efficiency, lasing at 440.1 nm, 10-lambda device of Sec. 3). Published layers: 41-pair AlInN/GaN bottom DBR on a GaN substrate (output side), 1570 nm n-GaN, five 3 nm InGaN wells with 4 nm GaN barriers, 20 nm p-Al0.15Ga0.85N electron-blocking layer, 75 nm p-GaN, 20 nm ITO, 38 nm Nb2O5 spacer and a 10.5-pair SiO2/Nb2O5 top DBR (modeled as the Nb2O5 spacer plus 10 SiO2/Nb2O5 pairs, SiO2 next to the spacer; this order puts the wells on a peak and the ITO near a null). GaN and AlInN indices from Meijo ellipsometry (M. Miyoshi et al., Appl. Phys. Express 11, 051001 (2018); Al0.836In0.164N, 9% index contrast). With these indices the published 75 nm p-GaN and 1570 nm n-GaN resonate at 434.2 nm, while the measured lasing is 440.1 nm (the older Barker GaN index gives 440.9 nm with the published thicknesses). Here the p-GaN is 84.4 nm and the n-GaN 1599.8 nm, which puts the resonance at 440 nm with the standing-wave peak centered on the wells. The 20 nm buried SiO2 aperture is lateral and not modeled in 1D. Not given in the paper and assumed here: In0.15Ga0.85N wells, doping (n-GaN 5e18, p-layers 1e19 cm^-3 Mg), quarter-wave DBR layers at 440 nm, and ITO absorption 500 cm^-1 (measured at 410 nm, Feezell et al., APL 90, 181128 (2007)). With these, the model gives lasing at 440.0 nm, alpha_i of about 26 cm^-1, a 41-pair AlInN/GaN reflectivity of 99.83% (paper: 99.1-99.3% from slope ratios) and a bottom external efficiency of 34% (paper: differential efficiency 31%); the paper reports 23 cm^-1 for its 4.5-lambda buried-SiO2 device (Sec. 2)."
 }

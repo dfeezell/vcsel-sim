@@ -27,7 +27,7 @@
  },
  "substrate": {
   "name": "GaN substrate",
-  "material": "GaN",
+  "material": "GaN_Miyoshi",
   "x": 0,
   "y": 0,
   "thickness": 0,
@@ -143,7 +143,7 @@
   },
   {
    "name": "p++ GaN contact",
-   "material": "GaN",
+   "material": "GaN_Miyoshi",
    "x": 0,
    "y": 0,
    "thickness": 10,
@@ -164,10 +164,10 @@
   },
   {
    "name": "p-GaN",
-   "material": "GaN",
+   "material": "GaN_Miyoshi",
    "x": 0,
    "y": 0,
-   "thickness": 53.78469472643777,
+   "thickness": 56.084629908944535,
    "thickness_unit": "nm",
    "index_mode": "model",
    "n_real": 3.5,
@@ -206,7 +206,7 @@
   },
   {
    "name": "GaN barrier",
-   "material": "GaN",
+   "material": "GaN_Miyoshi",
    "x": 0,
    "y": 0,
    "thickness": 6,
@@ -256,7 +256,7 @@
     },
     {
      "name": "GaN barrier",
-     "material": "GaN",
+     "material": "GaN_Miyoshi",
      "x": 0,
      "y": 0,
      "thickness": 6,
@@ -300,10 +300,10 @@
   },
   {
    "name": "n-GaN",
-   "material": "GaN",
+   "material": "GaN_Miyoshi",
    "x": 0,
    "y": 0,
-   "thickness": 417.70196402966354,
+   "thickness": 427.50123870598736,
    "thickness_unit": "nm",
    "index_mode": "model",
    "n_real": 3.5,
@@ -328,9 +328,9 @@
    "color": null,
    "children": [
     {
-     "name": "Al0.82In0.18N",
-     "material": "AlInN",
-     "x": 0.82,
+     "name": "Al0.836In0.164N",
+     "material": "AlInN_Miyoshi",
+     "x": 0,
      "y": 0,
      "thickness": 0.25,
      "thickness_unit": "waves",
@@ -350,7 +350,7 @@
     },
     {
      "name": "GaN",
-     "material": "GaN",
+     "material": "GaN_Miyoshi",
      "x": 0,
      "y": 0,
      "thickness": 0.25,
@@ -372,5 +372,5 @@
    ]
   }
  ],
- "notes": "High-efficiency blue VCSEL after R. Watanabe, K. Kobayashi, M. Yanagawa, T. Takeuchi, S. Kamiyama, M. Iwaya, T. Kamei, \"Over 20% wall plug efficiency of on-wafer GaN-based vertical-cavity surface-emitting laser,\" Appl. Phys. Lett. 124, 131107 (2024) (Meijo University; 21.3% WPE and 9.96 mW for a 5 um aperture, 13.1 mW for 8 um, lasing at 417.7 nm vs 418 nm design). Published: 40-pair AlInN/GaN bottom DBR centered at 418 nm on c-plane GaN (output side, through the substrate); a 3.7-lambda GaN-based section (n-GaN, n-GaInN underlayer, five 3 nm GaInN / 6 nm GaN wells with PL at 412 nm, p-Al0.15Ga0.85N EBL, p-GaN, heavily Mg-doped GaN contact layer); 20 nm ITO and 33 nm Nb2O5 spacer (0.3 lambda together; the paper's fitted indices at 410 nm are 1.96 for ITO and 2.36 for Nb2O5); top DBR of 10 pairs of 45 nm Nb2O5 / 71 nm SiO2 (SiO2 next to the spacer and Nb2O5 at the air side; the other order moves the ITO off the null and raises its loss). The 5 nm-high mesa aperture is lateral and not modeled in 1D. The paper does not give the individual epitaxial thicknesses; chosen here: 417.7 nm n-GaN, 50 nm n-In0.03Ga0.97N underlayer, 20 nm EBL, 53.8 nm p-GaN and 10 nm p++ GaN contact, which put the standing-wave peak on the wells, the ITO within 3 nm of a null, the resonance at 418 nm, and give a 3.66-lambda GaN section (3.96 lambda with ITO and Nb2O5), matching the published 3.7 + 0.3 lambda. Also assumed: lattice-matched Al0.82In0.18N, In0.12Ga0.88N wells with the index fixed at the model's real part (k = 0, so band-edge absorption in the wells is not counted as loss), doping (n 5e18, p 1e19, contact 1e20 cm^-3), and ITO absorption 500 cm^-1 (Feezell et al., APL 90, 181128 (2007)). This model uses its own ITO and Nb2O5 index tables, not the paper's fitted values."
+ "notes": "High-efficiency blue VCSEL after R. Watanabe, K. Kobayashi, M. Yanagawa, T. Takeuchi, S. Kamiyama, M. Iwaya, T. Kamei, \"Over 20% wall plug efficiency of on-wafer GaN-based vertical-cavity surface-emitting laser,\" Appl. Phys. Lett. 124, 131107 (2024) (Meijo University; 21.3% WPE and 9.96 mW for a 5 um aperture, 13.1 mW for 8 um, lasing at 417.7 nm vs 418 nm design). Published: 40-pair AlInN/GaN bottom DBR centered at 418 nm on c-plane GaN (output side, through the substrate); a 3.7-lambda GaN-based section (n-GaN, n-GaInN underlayer, five 3 nm GaInN / 6 nm GaN wells with PL at 412 nm, p-Al0.15Ga0.85N EBL, p-GaN, heavily Mg-doped GaN contact layer); 20 nm ITO and 33 nm Nb2O5 spacer (0.3 lambda together; the paper's fitted indices at 410 nm are 1.96 for ITO and 2.36 for Nb2O5); top DBR of 10 pairs of 45 nm Nb2O5 / 71 nm SiO2 (SiO2 next to the spacer and Nb2O5 at the air side; the other order moves the ITO off the null and raises its loss). The 5 nm-high mesa aperture is lateral and not modeled in 1D. The paper does not give the individual epitaxial thicknesses; chosen here: 427.5 nm n-GaN, 50 nm n-In0.03Ga0.97N underlayer, 20 nm EBL, 56.1 nm p-GaN and 10 nm p++ GaN contact, which put the standing-wave peak on the wells, the ITO within 3 nm of a null, the resonance at 418 nm, and give a 3.66-lambda GaN section (3.96 lambda with ITO and Nb2O5), matching the published 3.7 + 0.3 lambda. GaN and AlInN indices from Meijo ellipsometry (M. Miyoshi et al., Appl. Phys. Express 11, 051001 (2018); Al0.836In0.164N, 9% index contrast). The model's 40-pair DBR reflectivity is 99.89% (Shibahara et al., APL 128, 172108 (2026), measured 99.9% for an undoped 40-pair DBR). Also assumed: In0.12Ga0.88N wells with the index fixed at the model's real part (k = 0, so band-edge absorption in the wells is not counted as loss), doping (n 5e18, p 1e19, contact 1e20 cm^-3), and ITO absorption 500 cm^-1 (Feezell et al., APL 90, 181128 (2007)). This model uses its own ITO and Nb2O5 index tables, not the paper's fitted values."
 }

@@ -360,6 +360,24 @@ def alox_knopp(lam, x=0.0, y=0.0):
     return 1.5713 + 4.83e-3 / l2 + 9.67e-5 / l2 ** 2 + 0j
 
 
+def _sell1(lam, A, B, C):
+    l2 = _um(lam) ** 2
+    return np.sqrt(A + B * l2 / (l2 - C * C)) + 0j
+
+
+def gan_miyoshi(lam, x=0.0, y=0.0):
+    """GaN (MOCVD on sapphire), ellipsometry of M. Miyoshi, M. Yamanaka, T. Egawa, T. Takeuchi, Appl. Phys. Express 11,
+    051001 (2018), Fig. 6(a), digitized 400-800 nm and fitted: n^2 = A + B lam^2/(lam^2 - C^2), lam and C in um
+    (A = 3.70926, B = 1.38939, C = 0.2725; fit rms 0.0007). k = 0 in this range."""
+    return _sell1(lam, 3.70926, 1.38939, 0.2725)
+
+
+def alinn_miyoshi(lam, x=0.0, y=0.0):
+    """Al0.836In0.164N nearly lattice matched to GaN, same source and method as gan_miyoshi
+    (A = 2.92449, B = 1.62482, C = 0.195; fit rms 0.0002). Band gap 4.02 eV, so k = 0 above 310 nm."""
+    return _sell1(lam, 2.92449, 1.62482, 0.195)
+
+
 def ito(lam, x=0.0, y=0.0):
     """ITO real index from R. A. Synowicki, Thin Solid Films 313-314, 394 (1998), Fig. 3(a) (bottom of film), k = 0."""
     return np.real(_table(T.ITO_SYNOWICKI, lam)) + 0j
@@ -450,6 +468,19 @@ register("InGaN", ingan, "InxGa1-xN", "Nitrides", "x (In)", None, x_range=(0, 0.
                    "Eg bowing 1.4 eV (I. Vurgaftman and J. R. Meyer, J. Appl. Phys. 94, 3675 (2003)).",
          notes="Wurtzite, ordinary index, below the band gap. Typically used for QWs (use Layer type = active).",
          default_type="active")
+register("GaN_Miyoshi", gan_miyoshi, "GaN (Meijo: Miyoshi 2018)", "Nitrides",
+         reference="M. Miyoshi, M. Yamanaka, T. Egawa and T. Takeuchi, Appl. Phys. Express 11, 051001 (2018), Fig. 6(a) "
+                   "(spectroscopic ellipsometry), digitized and fitted with a one-term Sellmeier (rms 0.0007).",
+         notes="MOCVD GaN used by the Meijo group; with AlInN (Meijo) it gives their 9% AlInN/GaN index contrast "
+               "(Shibahara et al., APL 128, 172108 (2026)). Valid 400-800 nm (range of the measured data). k = 0.",
+         valid_nm=(400, 800), bandgap=lambda x=0: 3.42 + 0 * x)
+register("AlInN_Miyoshi", alinn_miyoshi, "Al0.836In0.164N, lattice matched (Meijo: Miyoshi 2018)", "Nitrides",
+         reference="M. Miyoshi, M. Yamanaka, T. Egawa and T. Takeuchi, Appl. Phys. Express 11, 051001 (2018), Fig. 6(a) "
+                   "(spectroscopic ellipsometry of 291 nm Al0.836In0.164N on GaN), digitized and fitted with a one-term "
+                   "Sellmeier (rms 0.0002).\nAgrees with T. Aschenbrenner et al., J. Appl. Phys. 108, 063533 (2010) (Al0.825In0.175N).",
+         notes="Fixed composition, nearly lattice matched to GaN; band gap 4.02 eV. Valid 400-800 nm. k = 0. "
+               "Use with GaN (Meijo) for AlInN/GaN DBRs.",
+         valid_nm=(400, 800), bandgap=lambda x=0: 4.02 + 0 * x)
 register("AlInN", alinn, "AlxIn1-xN", "Nitrides", "x (Al)", None, x_range=(0, 1), bandgap=eg_alinn,
          reference="Adachi (1982) model with the InAlN parameters of A. Alam, V. Z. Zubialevich, B. Ghafary and "
                    "P. J. Parbrook, Sci. Rep. 10, 16205 (2020) (Tables 2-3, beta_a = 21, beta_b = -1.8); band-gap "

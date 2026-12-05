@@ -422,3 +422,10 @@ def test_gan_418_meijo2024_template():
     r = json.loads(api.run_analysis(d))["results"]
     assert abs(r["wavelength"] - 418) < 0.5   # paper: 417.7 nm, design 418 nm
     assert r["enhancement"] > 1.55
+
+
+def test_meijo_gan_alinn_contrast():
+    from vcsel_sim import materials as M
+    g = float(M.index("GaN_Miyoshi", 440).real); a = float(M.index("AlInN_Miyoshi", 440).real)
+    assert abs(g - 2.442) < 0.003 and abs(a - 2.224) < 0.003
+    assert abs((g - a) / g - 0.09) < 0.003          # Meijo: 9% contrast (Shibahara et al. 2026)
