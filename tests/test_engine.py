@@ -404,3 +404,12 @@ def test_inp_templates_resonate_and_place_tj_on_null():
         a, b = lt[0]["z_top_nm"], lt[-1]["z_top_nm"] + lt[-1]["thickness_nm"]
         m = (z >= a - 80) & (z <= b + 80)
         assert abs(z[m][np.argmin(E[m])] - (a + b) / 2) < 1.0, fn
+
+
+def test_gan_440_stanley_meijo_template():
+    import json
+    from vcsel_sim import api
+    d = (EX / "gan_440nm_10lambda_stanley_meijo.vcsel.json").read_text()
+    r = json.loads(api.run_analysis(d))["results"]
+    assert abs(r["wavelength"] - 440.1) < 0.5   # paper: 440.1 nm
+    assert r["enhancement"] > 1.6
