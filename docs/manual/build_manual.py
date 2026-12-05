@@ -20,7 +20,7 @@ def materials_table():
     for m in materials.catalog():
         comp = ", ".join(v for v in (m.get("x_label"), m.get("y_label")) if v) or "–"
         rows.append(f"<tr><td><b>{html.escape(m['label'])}</b></td><td>{html.escape(m['category'])}</td>"
-                    f"<td>{html.escape(comp)}</td><td>{html.escape(m['reference'])}</td></tr>")
+                    f"<td>{html.escape(comp)}</td><td>{html.escape(m['reference']).replace(chr(10), '<br>')}</td></tr>")
     return ("<table><tr><th style='width:20%'>Material</th><th style='width:11%'>Family</th>"
             "<th style='width:12%'>Composition</th><th>Model / reference</th></tr>" + "".join(rows) + "</table>")
 

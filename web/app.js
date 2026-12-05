@@ -518,7 +518,7 @@ function renderProps() {
         `<label>${canFca ? "" : "Absorption α"}</label><div class="pair"><input type="number" step="0.1" data-f="absorption" value="${it.absorption}"><span class="hint">cm⁻¹ (free-carrier etc.; ${it.layer_type === "active" ? "background loss — threshold gain is added on top" : "&lt;0 = gain"})</span></div>`}
       ${isBoundary ? "" : `<label>Marked</label><div class="pair"><input type="checkbox" data-f="marked" ${it.marked ? "checked" : ""}><span class="hint">adjusted by “Tune cavity” and “Center wells” (mark one layer above and one below the wells)</span></div>
       <label>Apertured</label><div class="pair"><input type="checkbox" data-f="apertured" ${it.apertured ? "checked" : ""} disabled><span class="hint">phase 2</span></div>`}
-      ${m.reference ? `<div class="full hint">Model: ${esc(m.reference)}${m.notes ? " — " + esc(m.notes) : ""}</div>` : ""}
+      ${m.reference ? `<div class="full hint">Model: ${esc(m.reference).replace(/\n/g, "<br>")}${m.notes ? " — " + esc(m.notes) : ""}</div>` : ""}
     </div>`;
   }
 }
@@ -1031,7 +1031,7 @@ function plotMaterial() {
 }
 // reference and notes for the selected material only
 function renderMatRefs(m) {
-  $("#mat-refs").innerHTML = `<table class="t"><thead><tr><th>Material</th><th>Family</th><th>Model / reference</th><th>Notes</th></tr></thead><tbody><tr><td><b>${labelHTML(m.label)}</b></td><td>${esc(m.category)}</td><td>${esc(m.reference)}</td><td class="def">${esc(m.notes || "")}</td></tr></tbody></table>
+  $("#mat-refs").innerHTML = `<table class="t"><thead><tr><th>Material</th><th>Family</th><th>Model / reference</th><th>Notes</th></tr></thead><tbody><tr><td><b>${labelHTML(m.label)}</b></td><td>${esc(m.category)}</td><td>${esc(m.reference).replace(/\n/g, "<br>")}</td><td class="def">${esc(m.notes || "")}</td></tr></tbody></table>
   <p class="note">Any layer can instead use a fixed n, k (Index source → Fixed), e.g. to enter a measured value. Indices imported from Vertical .vrt files are fixed at the values stored in the file. The manual lists the references for every material.</p>`;
 }
 

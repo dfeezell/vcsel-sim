@@ -391,7 +391,7 @@ register("AlGaAs", algaas, "AlxGa1-xAs", "GaAs-based", "x (Al)", None, bandgap=e
                "x = 0 is GaAs, x = 1 is AlAs.")
 register("InGaAs", ingaas, "InxGa1-xAs", "GaAs-based", "x (In)", None, x_range=(0, 0.5), bandgap=eg_ingaas,
          reference="M. Takagi, Jpn. J. Appl. Phys. 17, 1813 (1978) (Wemple-DiDomenico parameters). "
-                   "Same model as Vertical (In0.20Ga0.80As: 3.57717 at 980 nm).",
+                   "Same model as Vertical (In0.20Ga0.80As: 3.57717 at 980 nm).\nBand gap: K.-H. Goetz et al., J. Appl. Phys. 54, 4543 (1983).",
          notes="Real index only; typically used for strained quantum wells on GaAs. Band gap is the "
                "unstrained bulk value at 300 K (Goetz et al., J. Appl. Phys. 54, 4543 (1983)).", default_type="active")
 register("InGaAsP", ingaasp, "InGaAsP / InP (lattice matched)", "InP-based", "y (As)", None,
@@ -416,7 +416,7 @@ register("AlGaAs_Gehrsitz", algaas_gehrsitz, "AlxGa1-xAs (Gehrsitz, temperature)
 register("AlGaInP_Adachi", algainp_adachi, "AlxGa0.51-xIn0.49P / GaAs (Adachi)", "GaAs-based", "x (Al)", None,
          x_range=(0, 0.51), bandgap=eg_algainp,
          reference="S. Adachi, H. Kato, A. Moki, K. Ohtsuka, J. Appl. Phys. 75, 478 (1994) (Sellmeier fit to "
-                   "ellipsometry, 1.2-2.9 eV).",
+                   "ellipsometry, 1.2-2.9 eV).\nCompared with: H. Tanaka, Y. Kawamura, H. Asahi, J. Appl. Phys. 59, 985 (1986).",
          notes="Same composition convention as AlGaInP (z = x/0.51). Newer data than Tanaka (1986), measured close to "
                "the band edge, so preferred for red VCSELs; about 1-3% below the Tanaka/Vertical values. Real index, "
                "valid below the band gap.")
@@ -488,7 +488,8 @@ register("Al2O3_film", lambda lam, x=0, y=0: _table(T.AL2O3_FILM, lam), "Al2O3 (
          default_type="dielectric")
 register("AlOx", alox_knopp, "AlOx (oxidized AlGaAs)", "Dielectrics",
          reference="K. J. Knopp, R. P. Mirin, D. H. Christensen, K. A. Bertness, A. Roshko, R. A. Synowicki, "
-                   "Appl. Phys. Lett. 73, 3512 (1998) (ellipsometry, Cauchy fit, oxidized crystalline Al0.98Ga0.02As).",
+                   "Appl. Phys. Lett. 73, 3512 (1998) (ellipsometry, Cauchy fit, oxidized crystalline Al0.98Ga0.02As).\nIndex and thickness change on oxidation: M. H. MacDougal, P. D. Dapkus, A. E. Bond, C.-K. Lin, J. Geske, IEEE J. Sel. Topics Quantum Electron. 3, 905 (1997); "
+                   "K. D. Choquette, K. M. Geib, C. I. H. Ashby, R. D. Twesten, O. Blum, H. Q. Hou, D. M. Follstaedt, B. E. Hammons, D. Mathes, R. Hull, IEEE J. Sel. Topics Quantum Electron. 3, 916 (1997).",
          notes="n = 1.5713 + 4.83e-3/l^2 + 9.67e-5/l^4 (l in um): 1.598 at 450 nm, 1.583 at 650 nm, 1.576 at 980 nm, "
                "1.574 at 1300 nm. No measurable absorption (k < 0.0015). The authors saw ~0.015 (about 0.5%) variation "
                "between samples, and other reports give 1.55-1.6 (MacDougal et al., IEEE JSTQE 3, 905 (1997); "
@@ -498,7 +499,7 @@ register("AlOx", alox_knopp, "AlOx (oxidized AlGaAs)", "Dielectrics",
          valid_nm=(240, 1700), default_type="oxide")
 register("ITO", ito, "ITO (indium tin oxide)", "Dielectrics",
          reference="R. A. Synowicki, Thin Solid Films 313-314, 394 (1998), Fig. 3(a), \"bottom of film\" index of an "
-                   "RF-sputtered ITO film annealed at 350 C (digitized from the figure, about +/-0.01).",
+                   "RF-sputtered ITO film annealed at 350 C (digitized from the figure, about +/-0.01).\nCross-check: R. J. Moerland and J. P. Hoogenboom, Optica 3, 112 (2016).",
          notes="Real index only (k = 0): enter the absorption alpha (cm^-1) for your deposition (sputtered, e-beam, "
                "annealed). n = 2.04 at 450 nm, 1.90 at 600 nm, 1.54 at 980 nm. Cross-check: n = 1.89 at ~600 nm "
                "for a 17 nm film (Moerland and Hoogenboom, Optica 3, 112 (2016)). ITO optical constants depend "
