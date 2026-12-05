@@ -85,6 +85,9 @@ def check_design(s, lam=None):
                 if int(it.repeats) < 0:
                     raise ValueError(f"Group '{it.name}' has a negative repeat count.")
                 walk(it.children)
+            elif it.is_graded:                      # check both ends of a composition grade (the sub-layers)
+                for (Ls, _) in it.sublayers(s.design_wavelength):
+                    layer_check(Ls, "Layer")
             else:
                 layer_check(it, "Layer")
     layer_check(s.top, "Exit medium")
@@ -389,7 +392,15 @@ def node_info(design_json):
                     fam = fca.family(it.material)
                     car = fca.carrier_of(it.layer_type)
                     sg = fca.sigma(it.material, car, lam, it.fca_model, it.x, it.doping) if (fam and car) else None
-                    nodes.append({"d": it.physical_thickness(lam), "n": n.real, "k": n.imag,
+                    gr = None
+                    if it.is_graded:                 # values at the two faces of the grade (first and last sub-layer)
+                        subs = it.sublayers(lam)
+                        ends = [complex(np.atleast_1d(subs[j][0].index(lam))[0]) for j in (0, -1)]
+                        n = complex(sum(complex(np.atleast_1d(Ls.index(lam))[0]) for Ls, _ in subs) / len(subs))
+                        gr = {"steps": len(subs), "n_top": ends[0].real, "n_bottom": ends[1].real,
+                              "eg_top": materials.bandgap(it.material, subs[0][0].x, subs[0][0].y),
+                              "eg_bottom": materials.bandgap(it.material, subs[-1][0].x, subs[-1][0].y)}
+                    nodes.append({"d": it.physical_thickness(lam), "n": n.real, "k": n.imag, "grade": gr,
                                   "alpha": float(np.atleast_1d(it.alpha(lam))[0]),
                                   "fca": {"family": fam, "carrier": car, "ref": fca.reference(it.material, car, it.fca_model) if car else None,
                                           "variants": fca.variants(it.material, car),

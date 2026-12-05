@@ -512,3 +512,39 @@ def test_center_wells_keeps_an_already_centered_design():
     rep = c["report"]
     assert rep["enhancement_after"] >= rep["enhancement_before"] - 1e-9
     assert all(abs(a["new"] - a["old"]) < 0.01 for a in rep["above"])
+
+
+def test_graded_layer_expands_like_explicit_steps():
+    """A composition-graded layer is one stack item computed as `steps` equal sub-layers."""
+    from vcsel_sim.vrt_write import write_vrt
+    from vcsel_sim.vrt import read_vrt
+    g = Layer(name="grade", material="AlGaAs_Gehrsitz", x=0.1, thickness=20, thickness_unit="nm", layer_type="p-type",
+              doping=2e18, grade={"x_bottom": 0.9, "steps": 4, "profile": "linear"})
+    subs = g.sublayers(980.0)
+    assert [round(L.x, 12) for L, d in subs] == [0.2, 0.4, 0.6, 0.8]
+    assert all(abs(d - 5.0) < 1e-12 and L.doping == 2e18 and L.grade is None for L, d in subs)
+    s = templates.gaas_980()
+    s.stack.insert(1, g)
+    explicit = s.copy()
+    explicit.stack[1:2] = [Layer(name=f"g{j}", material="AlGaAs_Gehrsitz", x=x, thickness=5, thickness_unit="nm",
+                                 layer_type="p-type", doping=2e18) for j, x in enumerate([0.2, 0.4, 0.6, 0.8])]
+    a, b = laser.analyze(s), laser.analyze(explicit)
+    assert abs(a.wavelength - b.wavelength) < 1e-9 and abs(a.threshold_gain - b.threshold_gain) < 1e-9 * b.threshold_gain
+    s2 = Structure.from_dict(json.loads(json.dumps(s.to_dict())))   # survives save / load
+    assert s2.stack[1].grade == g.grade and len(s2.flatten()) == len(s.flatten())
+    s3 = read_vrt(write_vrt(s))                                    # Vertical gets the explicit sub-layers
+    assert len(s3.flatten()) == len(s.flatten())
+    # given in waves: the optical thickness of the whole grade is the value in waves
+    w = Layer(material="AlGaAs_Gehrsitz", x=0.1, thickness=0.25, thickness_unit="waves", grade={"x_bottom": 0.9, "steps": 10})
+    ot = sum(float(np.real(L.index(980.0))) * d for L, d in w.sublayers(980.0)) / 980.0
+    assert abs(ot - 0.25) < 1e-9
+
+
+def test_gehrsitz_blank_above_true_direct_gap():
+    """Gehrsitz AlGaAs: no index at or above the Gamma gap (Aspnes 1986), even though the fit's pole lies higher."""
+    materials.set_temperature(23.0)
+    eg = materials.bandgap("AlGaAs_Gehrsitz", 0.45)
+    assert abs(eg - 2.0206) < 2e-3
+    lam_g = 1239.842 / eg
+    n = materials.index("AlGaAs_Gehrsitz", np.array([lam_g - 1, lam_g + 1, 680.0]), 0.45)
+    assert np.isnan(n[0].real) and np.isfinite(n[1].real) and abs(n[2].real - 3.434) < 0.01

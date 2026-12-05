@@ -151,7 +151,7 @@ async function boot() {
 function newLayer(over = {}) {
   return Object.assign({ kind: "layer", name: "GaAs", material: "AlGaAs", x: 0, y: 0, thickness: 0.25, thickness_unit: "waves",
     index_mode: "model", n_real: 3.5, n_imag: 0, real_index_only: false, absorption: 0, absorption_mode: "manual", sigma_fc: null, layer_type: "undoped", doping: 0,
-    apertured: false, marked: false, color: null }, over);
+    apertured: false, marked: false, color: null, grade: null }, over);
 }
 function newGroup(over = {}) {
   return Object.assign({ kind: "group", name: "Group", repeats: 1, role: "none", apertured: false, color: null,
@@ -325,6 +325,11 @@ const MAT_COLORS = { AlGaAs: (x) => ramp(AL_RAMP, x), AlGaAs_Gehrsitz: (x) => ra
   Si3N4: () => "#ced4da", Ta2O5: () => "#ffd43b", TiO2: () => "#fab005", TiO2_rutile: () => "#f08c00", HfO2: () => "#ffe066",
   Nb2O5: () => "#fcc419", Al2O3: () => "#d0bfff", Al2O3_film: () => "#d0bfff", AlOx: () => "#495057", ITO: () => "#63e6be", Air: () => "#ffffff",
   Generic: () => "#adb5bd", Au: () => "#d4a017", Ag: () => "#c0c0c0", Ti: () => "#7d8597", Cr: () => "#6c757d", Pt: () => "#a5a5a5" };
+/* Composition-graded layer (one row; the engine computes it as `steps` sub-layers) */
+function isGradedLayer(L) { return !!(L && L.kind !== "group" && L.grade && L.index_mode !== "fixed" && +L.grade.steps >= 1 && S.matByKey[L.material]?.x_label); }
+function gradeEnd(L) { const g = L.grade || {}; return Object.assign({}, L, { x: g.x_bottom ?? L.x, y: g.y_bottom ?? L.y, grade: null }); }
+/* CSS background for a layer: a vertical gradient for a graded layer */
+function layerFill(L) { return isGradedLayer(L) ? `linear-gradient(to bottom, ${layerColor(Object.assign({}, L, { grade: null }))}, ${layerColor(gradeEnd(L))})` : layerColor(L); }
 function layerColor(L) {
   if (L.color) return L.color;
   if (L.layer_type === "active") return "#e03131";
@@ -382,6 +387,10 @@ const UNI_SUB = { 0: "₀", 1: "₁", 2: "₂", 3: "₃", 4: "₄", 5: "₅", 6:
 function uniLabel(s) { return String(s).replace(LABEL_RE, (m, el, c) => el + [...c].map((ch) => UNI_SUB[ch] ?? ch).join("")); }
 function labelHTML(s) { return esc(s).replace(LABEL_RE, (m, el, c) => `${el}<sub>${c.replace("-", "−")}</sub>`); }
 function matText(L) {
+  if (isGradedLayer(L)) {
+    const E = gradeEnd(L); const f0 = matFormula(L.material, L.x, L.y) || L.material, f1 = matFormula(E.material, E.x, E.y) || L.material;
+    return `${f0} → ${f1} grade${MODEL_TAG[L.material] ? ` [${MODEL_TAG[L.material]}]` : ""}${L.real_index_only ? " (k = 0)" : ""}`;
+  }
   const f = matFormula(L.material, L.x, L.y);
   let t = f || L.material;
   if (f && MODEL_TAG[L.material]) t += ` [${MODEL_TAG[L.material]}]`;
@@ -424,7 +433,7 @@ function renderStack() {
       } else {
         const ni = info[k++] || {};
         rows.push(`<div class="row ${selKey === key ? "sel" : ""}" data-path="${key}" ${pad}>
-          <div class="nm"><span class="caret"></span><span class="sw" style="background:${layerColor(it)}"></span><span class="t">${subHTML(it.name)}</span>
+          <div class="nm"><span class="caret"></span><span class="sw" style="background:${layerFill(it)}"></span><span class="t">${subHTML(it.name)}</span>
           ${it.layer_type === "active" ? '<span class="badge active">active</span>' : ""}${it.marked ? '<span class="badge mark" title="marked for cavity tuning">λ</span>' : ""}</div>
           <div class="mat">${subHTML(matText(it))}</div><div class="num">${fmt(ni.d, 4)}</div><div class="num">${fmt(ni.n, 4)}</div></div>`);
       }
@@ -530,8 +539,9 @@ function renderProps() {
     el.innerHTML = `<div class="form">
       <label>Name</label><input type="text" data-f="name" value="${esc(it.name)}">
       <label>Material</label><select data-f="material">${matOptions(it.material)}</select>
-      ${m.x_label ? `<label>${esc(m.x_label)}</label><div class="pair"><input type="number" step="0.01" min="${m.x_range?.[0] ?? 0}" max="${m.x_range?.[1] ?? 1}" data-f="x" value="${it.x}">${ni?.eg ? `<span class="hint">E<sub>g</sub>(Γ) = ${fmt(ni.eg, 4)} eV (${fmt(1239.842 / ni.eg, 4)} nm)</span>` : ""}</div>` : ""}
-      ${m.y_label ? `<label>${esc(m.y_label)}</label><input type="number" step="0.01" data-f="y" value="${it.y}">` : ""}
+      ${m.x_label ? `<label>${esc(m.x_label)}${isGradedLayer(it) ? " (top)" : ""}</label><div class="pair"><input type="number" step="0.01" min="${m.x_range?.[0] ?? 0}" max="${m.x_range?.[1] ?? 1}" data-f="x" value="${it.x}">${ni?.eg ? `<span class="hint">E<sub>g</sub>(Γ) = ${fmt(ni?.grade ? ni.grade.eg_top : ni.eg, 4)} eV (${fmt(1239.842 / (ni?.grade ? ni.grade.eg_top : ni.eg), 4)} nm)</span>` : ""}</div>` : ""}
+      ${m.y_label ? `<label>${esc(m.y_label)}${isGradedLayer(it) ? " (top)" : ""}</label><input type="number" step="0.01" data-f="y" value="${it.y}">` : ""}
+      ${!isBoundary && m.x_label && it.index_mode !== "fixed" ? gradeForm(it, m, ni) : ""}
       <label>Index source</label>${it.material === "Generic" ? '<div class="hint">Fixed n, k (Generic has no material model)</div>' : `<div class="seg" data-seg="index_mode"><button data-v="model" class="${it.index_mode === "model" ? "on" : ""}">Material model</button><button data-v="fixed" class="${it.index_mode === "fixed" ? "on" : ""}">Fixed n, k</button></div>`}
       ${it.index_mode === "fixed" ? `<label>n (real)</label><input type="number" step="0.0001" data-f="n_real" value="${it.n_real}">` :
         `<label>n at λ<sub>design</sub></label><div class="hint">${ni ? `${fmt(ni.n, 6)} + ${fmt(ni.k, 3)} i` : "—"}</div>
@@ -552,6 +562,16 @@ function renderProps() {
       ${m.reference ? `<div class="full hint">Model: ${esc(m.reference).replace(/\n/g, "<br>")}${m.notes ? " — " + esc(m.notes) : ""}</div>` : ""}
     </div>`;
   }
+}
+/* ---- composition-graded layer (layer option) */
+function gradeForm(L, m, ni) {
+  const on = isGradedLayer(L); const g = Object.assign({ x_bottom: L.x, y_bottom: L.y, steps: 5, profile: "linear" }, L.grade || {});
+  const dis = on ? "" : "disabled";
+  return `<label>Graded</label><div class="pair"><input type="checkbox" data-f="gr_on" ${on ? "checked" : ""}><span class="hint">composition changes from the top face to the bottom face of this layer</span></div>
+    ${on ? `<label>${esc(m.x_label)} (bottom)</label><div class="pair"><input type="number" step="0.01" min="${m.x_range?.[0] ?? 0}" max="${m.x_range?.[1] ?? 1}" data-f="gr_x_bottom" value="${g.x_bottom}">${ni?.grade?.eg_bottom ? `<span class="hint">E<sub>g</sub>(Γ) = ${fmt(ni.grade.eg_bottom, 4)} eV (${fmt(1239.842 / ni.grade.eg_bottom, 4)} nm)</span>` : ""}</div>
+    ${m.y_label ? `<label>${esc(m.y_label)} (bottom)</label><input type="number" step="0.01" data-f="gr_y_bottom" value="${g.y_bottom}">` : ""}
+    <label>Profile</label><select data-f="gr_profile" ${dis}>${[["linear", "linear"], ["biparabolic", "bi-parabolic (S-shaped)"]].map(([v, l]) => `<option value="${v}" ${v === g.profile ? "selected" : ""}>${l}</option>`).join("")}</select>
+    <label>Steps</label><div class="pair"><input type="number" min="1" max="100" step="1" data-f="gr_steps" value="${g.steps}" ${dis}><span class="hint">equal-thickness sub-layers used in the calculation${ni ? ` (${fmt(ni.d / Math.max(+g.steps, 1), 4)} nm each)` : ""}; n = ${ni?.grade ? `${fmt(ni.grade.n_top, 5)} (top) → ${fmt(ni.grade.n_bottom, 5)} (bottom)` : "—"}</span></div>` : ""}`;
 }
 /* ---- graded interfaces (group option) */
 const GRADE_DEF = { profile: "none", thickness_nm: 20, steps: 10, keep_period: true };
@@ -587,6 +607,24 @@ function nodeValue(path) {
 $("#props").addEventListener("change", (e) => {
   const f = e.target.dataset.f; if (!f) return;
   const it = getAt(S.sel);
+  if (f.startsWith("gr_")) {                                  // composition grade of a layer
+    const k = f.slice(3);
+    if (k === "on") it.grade = e.target.checked ? { x_bottom: +it.x || 0, y_bottom: +it.y || 0, steps: 5, profile: "linear" } : null;
+    else {
+      const LIMG = { x_bottom: [+(e.target.min || 0), +(e.target.max || 1), "Composition at the bottom"], y_bottom: [0, 1, "Composition at the bottom"], steps: [1, 100, "Grade steps"] }[k];
+      let v = e.target.value;
+      if (LIMG) {
+        const n = Number(String(v).trim());
+        if (String(v).trim() === "" || !Number.isFinite(n) || n < LIMG[0] || n > LIMG[1] || (k === "steps" && !Number.isInteger(n))) {
+          toast(`${LIMG[2]}: “${v || "blank"}” is not valid. Enter ${k === "steps" ? "a whole number" : "a number"} from ${LIMG[0]} to ${LIMG[1]}. Kept the previous value.`, true);
+          renderProps(); return;
+        }
+        v = n;
+      }
+      it.grade = Object.assign({ x_bottom: +it.x || 0, y_bottom: +it.y || 0, steps: 5, profile: "linear" }, it.grade || {}, { [k]: v });
+    }
+    changed(); renderProps(); return;
+  }
   if (f.startsWith("g_")) {                                   // grading settings of a group
     const k = f.slice(2); let v = e.target.type === "checkbox" ? e.target.checked : e.target.value;
     if (k === "thickness_nm") v = Math.max(0, parseFloat(v) || 0);

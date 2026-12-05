@@ -48,7 +48,51 @@ class Layer:
     apertured: bool = False           # reserved for the 2D (aperture) phase
     marked: bool = False              # thickness is adjusted by "Tune cavity" (Vertical's Marks / Force Wave)
     color: Optional[str] = None
+    # Composition-graded layer: {"x_bottom": .., "y_bottom": .., "steps": n, "profile": "linear"|"biparabolic"}.
+    # x, y are the composition at the top face. For the calculation the layer is expanded into `steps`
+    # sub-layers of equal thickness (see sublayers()); the stack view shows it as one row.
+    grade: Optional[dict] = None
     kind: str = "layer"
+
+    # ---- composition grading ------------------------------------------
+    @property
+    def is_graded(self) -> bool:
+        g = self.grade or {}
+        return (bool(g) and self.index_mode == "model" and int(g.get("steps", 0) or 0) >= 1
+                and materials.MATERIALS.get(self.material, {}).get("x_label") is not None)
+
+    def _sub_compositions(self):
+        g = self.grade or {}
+        ns = int(g.get("steps", 1))
+        prof = g.get("profile", "linear")
+        x0, y0 = float(self.x or 0), float(self.y or 0)
+        x1 = float(g.get("x_bottom", x0) if g.get("x_bottom") is not None else x0)
+        y1 = float(g.get("y_bottom", y0) if g.get("y_bottom") is not None else y0)
+        out = []
+        for j in range(ns):
+            f = _grade_shape(prof, (j + 0.5) / ns)
+            out.append((float(x0 + (x1 - x0) * f), float(y0 + (y1 - y0) * f)))
+        return out
+
+    def sublayers(self, design_wavelength_nm):
+        """The physical layers used in the calculation: [(Layer, thickness_nm)], top to bottom.
+        A plain layer gives itself; a graded layer gives `steps` equal-thickness copies whose
+        composition steps from (x, y) at the top to (x_bottom, y_bottom) at the bottom
+        (sub-layer j at relative depth (j + 1/2)/steps along the grade profile)."""
+        if not self.is_graded:
+            return [(self, self.physical_thickness(design_wavelength_nm))]
+        comps = self._sub_compositions()
+        ns = len(comps)
+        subs = []
+        for j, (x, y) in enumerate(comps):
+            L = copy.deepcopy(self)
+            L.grade, L.x, L.y = None, x, y
+            L.name = f"{self.name} {j + 1}/{ns}"
+            subs.append(L)
+        d = self.physical_thickness(design_wavelength_nm) / ns
+        for L in subs:
+            L.thickness, L.thickness_unit = d, "nm"
+        return [(L, d) for L in subs]
 
     # ---- optics -------------------------------------------------------
     @property
@@ -86,6 +130,14 @@ class Layer:
         """Thickness in nm. 'waves' means optical thickness n*d in units of the design wavelength."""
         if self.thickness_unit == "nm":
             return float(self.thickness)
+        if self.is_graded:
+            # optical thickness (sum of n_j d over the equal-thickness sub-layers) = thickness waves
+            n_sum = 0.0
+            for (x, y) in self._sub_compositions():
+                L = copy.deepcopy(self)
+                L.grade, L.x, L.y, L.thickness_unit = None, x, y, "nm"
+                n_sum += _n_ref(L, design_wavelength_nm)
+            return float(self.thickness) * design_wavelength_nm * len(self._sub_compositions()) / n_sum
         # Layers given in waves are grown once: convert them at the reference temperature so that changing the
         # structure temperature changes the index of a fixed physical layer (thermal tuning) rather than the layer.
         t_now = materials.TEMPERATURE_C
@@ -273,6 +325,11 @@ class FlatLayer:
     path: str            # e.g. "P-DBR[3]/AlAs"
     group_role: str      # role of the innermost enclosing group with a role ("none" otherwise)
     top_group: str       # name of the outermost group (or "" for top-level layers)
+    source: Optional[Layer] = None   # the stack item this layer comes from (a graded layer's sub-layers share it)
+
+    @property
+    def src(self) -> Layer:
+        return self.source if self.source is not None else self.layer
 
 
 @dataclass
@@ -305,6 +362,9 @@ class Structure:
                         continue
                     for k in range(max(int(it.repeats), 0)):
                         walk(it.children, f"{prefix}{it.name}[{k + 1}]/", r, tg)
+                elif it.is_graded:
+                    for (L, d) in it.sublayers(lam):
+                        out.append(FlatLayer(L, d, prefix + L.name, role, top_group, it))
                 else:
                     out.append(FlatLayer(it, it.physical_thickness(lam), prefix + it.name, role, top_group))
 

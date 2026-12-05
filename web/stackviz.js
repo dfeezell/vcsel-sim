@@ -56,12 +56,13 @@ function diagramHTML(design, info, opts = {}) {
         ${body}</div>`;
     }
     const ni = nodes[k++] || {};
-    const bg = layerColor(it); const fg = textOn(bg);
-    const h = dgHeight(ni.d);
+    const bg = layerFill(it); const fg = textOn(layerColor(it));
+    const h = dgHeight(ni.d); const gr = isGradedLayer(it) && ni.grade;
+    const nTxt = gr ? `n ${fmt(gr.n_top, 4)}→${fmt(gr.n_bottom, 4)}` : `n ${fmt(ni.n, 4)}`;
     const tags = `${it.layer_type === "active" ? '<span class="badge active">active</span>' : ""}${it.marked ? '<span class="badge mark" title="marked for cavity tuning">λ</span>' : ""}`;
     return `<div class="dg-layer ${selKey === key ? "sel" : ""}" data-path="${key}" data-drop="layer" ${ed ? 'draggable="true"' : ""}
-        style="height:${h.toFixed(1)}px;background:${bg};color:${fg}" title="${esc(it.name)} — ${esc(matText(it))}, ${fmt(ni.d, 5)} nm, n = ${fmt(ni.n, 5)}">
-      <span class="dg-name">${subHTML(it.name)}</span>${tags}<span class="dg-meta">${(it.name || "").trim() === matText(it) ? "" : subHTML(matText(it)) + " · "}${fmt(ni.d, 4)} nm · n ${fmt(ni.n, 4)}</span></div>`;
+        style="height:${h.toFixed(1)}px;background:${bg};color:${fg}" title="${esc(it.name)} — ${esc(matText(it))}, ${fmt(ni.d, 5)} nm, ${gr ? `computed as ${gr.steps} equal steps, n = ${fmt(gr.n_top, 5)} (top) to ${fmt(gr.n_bottom, 5)} (bottom)` : `n = ${fmt(ni.n, 5)}`}">
+      <span class="dg-name">${subHTML(it.name)}</span>${tags}<span class="dg-meta">${(it.name || "").trim() === matText(it) ? "" : subHTML(matText(it)) + " · "}${fmt(ni.d, 4)} nm · ${nTxt}</span></div>`;
   }).join("");
   return `<div class="dg-wrap" style="padding-left:${maxD * LW}px">${bnd(design.top, "top", opts.labels?.[0] || "exit medium", info?.top)}<div class="dg-stack" data-path="stack">${walk(design.stack, ["stack"])}</div>${bnd(design.substrate, "sub", opts.labels?.[1] || "substrate", info?.substrate)}</div>`;
 }
@@ -76,7 +77,9 @@ function stripSVG(design, info, selKey, heightPx) {
       for (let r = 0; r < Math.max(it.repeats, 0); r++) { k = k0; walk(it.children, p); kEnd = k; }
       if (it.repeats <= 0) { const cnt = (g) => g.children.reduce((a, c) => a + (c.kind === "group" ? cnt(c) : 1), 0); k = k0 + cnt(it); } else k = kEnd;
     } else {
-      const ni = nodes[k++] || {}; segs.push({ d: ni.d || 0, c: layerColor(it), key: p.join(",") });
+      const ni = nodes[k++] || {};
+      const c = isGradedLayer(it) ? layerColor(Object.assign({}, it, { x: (+it.x + +(it.grade.x_bottom ?? it.x)) / 2, y: (+it.y + +(it.grade.y_bottom ?? it.y)) / 2, grade: null })) : layerColor(it);
+      segs.push({ d: ni.d || 0, c, key: p.join(",") });
     }
   });
   walk(design.stack, ["stack"]);
@@ -191,8 +194,9 @@ function renderDiagramView() {
   const strip = $(".dg-strip", host);
   strip.innerHTML = stripSVG(S.design, S.nodeInfo, S.sel.join(","), Math.max(blocks.clientHeight - 4, 120));
   VIEW.lastSize = `${host.clientWidth}x${host.clientHeight}`;
-  const sel = $(".dg-blocks .sel", host); if (sel && VIEW.scrollToSel) { sel.scrollIntoView({ block: "nearest" }); VIEW.scrollToSel = false; }
+  const sel = $(".dg-blocks .sel", host); if (sel && VIEW.scrollToSel) { sel.scrollIntoView({ block: "center" }); VIEW.scrollToSel = false; }
 }
+const DG_MIN_ROW = 15;      // px: the smallest row that still shows its name (10 px text)
 /* Shrink layer blocks so the whole stack fits the visible panel (thickest layers stay tallest). */
 function fitBlocks(blocks) {
   blocks.classList.remove("fitted");
@@ -211,16 +215,17 @@ function fitBlocks(blocks) {
   const sum0 = h0.reduce((a, b) => a + b, 0); if (!sum0) return;
   const target = avail - (blocks.scrollHeight - sum0) - 2;   // room left for the layer blocks
   const N = layers.length;
-  // water-filling: heights = max(m, f*h0) with the largest readable minimum m that still fits
+  // water-filling: heights = max(m, f*h0) with a readable minimum m (DG_MIN_ROW); when even that does not
+  // fit, every row stays readable and the panel scrolls (rows are never squeezed into unreadable stripes)
   let tgt = target;
   for (let pass = 0; pass < 8; pass++) {
-    const m = Math.min(13, Math.max(2, tgt / N));
+    const m = Math.min(DG_MIN_ROW + 4, Math.max(DG_MIN_ROW, tgt / N));
     const total = (f) => h0.reduce((a, h) => a + Math.max(m, f * h), 0);
     let lo = 0, hi = 1;
     for (let i = 0; i < 40; i++) { const mid = (lo + hi) / 2; if (total(mid) > tgt) hi = mid; else lo = mid; }
     layers.forEach((l, i) => {
       const h = Math.max(m, lo * h0[i]); l.style.height = h.toFixed(2) + "px";
-      l.classList.toggle("tiny", h < 16); l.classList.toggle("micro", h < 10);
+      l.classList.toggle("tiny", h < 18);
     });
     const over = blocks.scrollHeight - blocks.clientHeight;   // headers can change size once text is hidden
     if (over <= 0) break;
@@ -279,12 +284,27 @@ function stackFigureSVG(design, info, title, labels) {
   const nodes = info?.nodes || []; let k = 0;
   const depthOf = (items, d = 0) => items.reduce((m, it) => Math.max(m, it.kind === "group" ? depthOf(it.children, d + 1) : d), d);
   const maxD = depthOf(design.stack);
-  const LW = 150, BX = 24 + maxD * LW, BW = 250, TX = BX + BW + 16, W = TX + 430;
+  // size the label columns to the text (measured in the export font), so nothing is cut off
+  const ctx = document.createElement("canvas").getContext("2d");
+  const textW = (svgText, px, bold) => { ctx.font = `${bold ? "bold " : ""}${px}px Arial, Helvetica, sans-serif`; return ctx.measureText(svgText.replace(/<[^>]+>/g, "").replace(/\u200b/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&").replace(/&quot;/g, '"')).width; };
+  let gW = 0;
+  const scanG = (items) => items.forEach((it) => { if (it.kind === "group") { gW = Math.max(gW, textW(`${subSVG(it.name)} ×${it.repeats}`, 13, true)); scanG(it.children); } });
+  scanG(design.stack);
+  const LW = Math.max(150, Math.ceil(gW) + 30), BX = 24 + maxD * LW, BW = 250, TX = BX + BW + 16;
   const F = 'font-family="Arial, Helvetica, sans-serif"';
+  const grads = []; let textMax = 0;
   const out = []; const brackets = []; let y = title ? 46 : 16;
   const hgt = (d) => (d > 0 ? Math.max(22, Math.min(72, 14 + 26 * Math.log10(1 + d / 8))) : 22);
-  const label = (L, ni) => `${subSVG(L.name)} — ${subSVG(matText(L))}, ${fmt(ni.d, 5)} nm, n = ${fmt(ni.n, 5)}${L.layer_type === "active" ? " (active)" : ""}`;
+  const label = (L, ni) => { const t = `${subSVG(L.name)} — ${subSVG(matText(L))}, ${fmt(ni.d, 5)} nm, ${ni.grade && isGradedLayer(L) ? `${ni.grade.steps} steps, n = ${fmt(ni.grade.n_top, 5)} → ${fmt(ni.grade.n_bottom, 5)}` : `n = ${fmt(ni.n, 5)}`}${L.layer_type === "active" ? " (active)" : ""}`;
+    textMax = Math.max(textMax, textW(t, 13)); return t; };
+  const fillOf = (L) => {
+    if (!isGradedLayer(L)) return layerColor(L);
+    const id = `gr${grads.length}`;
+    grads.push(`<linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${layerColor(Object.assign({}, L, { grade: null }))}"/><stop offset="1" stop-color="${layerColor(gradeEnd(L))}"/></linearGradient>`);
+    return `url(#${id})`;
+  };
   const bnd = (L, txt, n) => {
+    textMax = Math.max(textMax, textW(`${L.name} — ${txt}, ${matText(L)}${n ? `, n = ${fmt(n.n, 5)}` : ""}`, 13));
     out.push(`<rect x="${BX}" y="${y}" width="${BW}" height="30" fill="url(#hatch)" stroke="#555" stroke-width="1"/>
       <rect x="${BX}" y="${y}" width="${BW}" height="30" fill="${layerColor(L)}" fill-opacity="0.35"/>
       <text x="${TX}" y="${y + 19}" font-size="13" ${F} fill="#333"><tspan font-style="italic">${subSVG(L.name)}</tspan> — ${txt}, ${subSVG(matText(L))}${n ? `, n = ${fmt(n.n, 5)}` : ""}</text>`);
@@ -299,7 +319,7 @@ function stackFigureSVG(design, info, title, labels) {
       brackets.push({ y0, y1: y, depth, name: it.name, rep: it.repeats, role: it.role });
     } else {
       const ni = nodes[k++] || {}; const h = hgt(ni.d);
-      out.push(`<rect x="${BX}" y="${y.toFixed(1)}" width="${BW}" height="${h.toFixed(1)}" fill="${layerColor(it)}" stroke="#333" stroke-width="0.8"/>
+      out.push(`<rect x="${BX}" y="${y.toFixed(1)}" width="${BW}" height="${h.toFixed(1)}" fill="${fillOf(it)}" stroke="#333" stroke-width="0.8"/>
         <text x="${TX}" y="${(y + h / 2 + 4.5).toFixed(1)}" font-size="13" ${F} fill="#111">${label(it, ni)}</text>`);
       y += h;
     }
@@ -314,9 +334,10 @@ function stackFigureSVG(design, info, title, labels) {
     if (role) out.push(`<text x="${xm - 6}" y="${(cy + 13).toFixed(1)}" text-anchor="end" font-size="11.5" ${F} fill="#1f5fae">${esc(role)}</text>`);
   }
   const H = y + 16;
+  const W = Math.ceil(Math.max(TX + textMax + 24, title ? textW(esc(title), 16, true) + 32 : 0));
   const head = title ? `<text x="16" y="26" font-size="16" font-weight="bold" ${F} fill="#111">${esc(title)}</text>` : "";
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
-<defs><pattern id="hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" fill="#fff"/><line x1="0" y1="0" x2="0" y2="8" stroke="#bbb" stroke-width="2"/></pattern></defs>
+<defs>${grads.join("")}<pattern id="hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" fill="#fff"/><line x1="0" y1="0" x2="0" y2="8" stroke="#bbb" stroke-width="2"/></pattern></defs>
 <rect width="100%" height="100%" fill="#fff"/>${head}${out.join("\n")}</svg>`;
 }
 function exportStackFigure(design, info, fmtx, name, labels) {

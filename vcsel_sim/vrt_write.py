@@ -93,7 +93,12 @@ class _Writer:
         self.out += struct.pack("<i", max(int(g.repeats), 0)) + _name(g.name) + struct.pack("<4i", 400, 44, 750, 344)
 
     def item(self, it):
-        self.group(it) if isinstance(it, Group) else self.layer(it)
+        if isinstance(it, Group):
+            self.group(it)
+        elif it.is_graded:                                   # Vertical has no graded layers: write the sub-layers as a group
+            self.group(Group(name=it.name, repeats=1, children=[L for L, _ in it.sublayers(self.lam)]))
+        else:
+            self.layer(it)
 
 
 def write_vrt(s: Structure, colors=None, threshold_gain=0.0) -> bytes:

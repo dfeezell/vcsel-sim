@@ -253,7 +253,13 @@ def absorption_check(structure: Structure, lam):
                         "band-tail absorption and index-model error grow near the edge."})
 
     for L, _, _ in walk_layers(structure.stack):
-        check(L, "stack")
+        if L.is_graded:                             # both faces of a composition grade
+            subs = L.sublayers(structure.design_wavelength)
+            for Ls in {id(subs[0][0]): subs[0][0], id(subs[-1][0]): subs[-1][0]}.values():
+                Ls.name = L.name
+                check(Ls, "stack")
+        else:
+            check(L, "stack")
     check(structure.substrate, "substrate")
     order = {"error": 0, "warn": 1, "info": 2}
     out.sort(key=lambda w: order[w["level"]])
@@ -291,8 +297,8 @@ def _sides(structure: Structure):
     first, last = min(act), max(act)
     pos = {}
     for i, f in enumerate(flat):
-        if f.layer.marked:
-            pos.setdefault(id(f.layer), (f.layer, []))[1].append(i)
+        if f.src.marked:
+            pos.setdefault(id(f.src), (f.src, []))[1].append(i)
     above = [L for L, ix in pos.values() if max(ix) < first]
     below = [L for L, ix in pos.values() if min(ix) > last]
     return above, below, flat
@@ -315,8 +321,8 @@ def center_wells(structure: Structure, target=None, iters=10):
     baseA = [(L, L.thickness) for L in above]
     baseB = [(L, L.thickness) for L in below]
     # physical thickness and mean index of the upper layers (counting repeats)
-    dA = sum(f.thickness_nm for f in flat if any(f.layer is L for L in above))
-    nA = (sum(f.thickness_nm * _n_ref(f.layer, lam) for f in flat if any(f.layer is L for L in above)) / dA) if dA > 0 else 3.0
+    dA = sum(f.thickness_nm for f in flat if any(f.src is L for L in above))
+    nA = (sum(f.thickness_nm * _n_ref(f.layer, lam) for f in flat if any(f.src is L for L in above)) / dA) if dA > 0 else 3.0
     if dA <= 0:
         raise ValueError("The marked layer above the wells has zero thickness.")
     q = (lam / (4 * nA)) / dA                  # half a period of |E|^2 (lambda / 4n) as a fraction of dA

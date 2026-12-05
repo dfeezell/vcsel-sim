@@ -176,8 +176,15 @@ def _gehrsitz_E0(x, T_K):
     return eg_gaas_proctor(T_K) / 1.239856 + 1.1308 * x + 0.1436 * x * x
 
 
+def eg_algaas_gamma(x, T_K):
+    """True direct (Gamma) gap of AlxGa1-xAs in eV: the GaAs gap at T (Gehrsitz/Proctor, Eq. 11) plus the
+    composition dependence of D. E. Aspnes, S. M. Kelso, R. A. Logan, R. Bhat, J. Appl. Phys. 60, 754 (1986):
+    E0(x) = 1.424 + 1.155x + 0.37x^2 eV at room temperature."""
+    return eg_gaas_proctor(T_K) + 1.155 * x + 0.37 * x * x
+
+
 def eg_algaas_gehrsitz(x, _=0.0):
-    return float(_gehrsitz_E0(x, TEMPERATURE_C + 273.15) * 1.239856)
+    return float(eg_algaas_gamma(float(x), TEMPERATURE_C + 273.15))
 
 
 def algaas_gehrsitz(lam, x, _unused=0.0, T_C=None):
@@ -199,8 +206,12 @@ def algaas_gehrsitz(lam, x, _unused=0.0, T_C=None):
     R = (1 - x) * 1.55e-3 / (0.724e-3 - E2) + x * 2.61e-3 / (1.331e-3 - E2)
     n2 = A + C0 / (E0s - E2) + C1 / (E1s - E2) + R
     n = np.sqrt(n2 + 0j)
-    # the model is a below-gap fit: above the direct gap return NaN rather than a pole artifact
-    return np.where(E2 < E0s, n, np.nan + 0j)
+    # The model is a below-gap fit. Its oscillator energy E0 lies above the true direct gap (by up to ~0.1 eV at
+    # x = 0.45), and between the two the fit rises steeply toward its pole. Return NaN (undefined) at and above
+    # the true Gamma gap (Aspnes et al. 1986 composition dependence), so no index is reported where the
+    # material absorbs strongly.
+    Eg_um = eg_algaas_gamma(x, T) / 1.239856
+    return np.where((E2 < E0s) & (E2 < Eg_um ** 2), n, np.nan + 0j)
 
 
 def _utaka(x, y):
@@ -474,10 +485,12 @@ register("AlGaInP", algainp, "AlxGa0.51-xIn0.49P / GaAs", "GaAs-based", "x (Al)"
 register("AlGaAs_Gehrsitz", algaas_gehrsitz, "AlxGa1-xAs (Gehrsitz, temperature)", "GaAs-based", "x (Al)", None,
          bandgap=eg_algaas_gehrsitz,
          reference="S. Gehrsitz, F. K. Reinhart, C. Gourgon, N. Herres, A. Vonlanthen, H. Sigg, J. Appl. Phys. 87, 7825 "
-                   "(2000) (Table IV with the GaAs temperature terms of Table II, fit 2).",
+                   "(2000) (Table IV with the GaAs temperature terms of Table II, fit 2).\nDirect gap (cutoff and display): "
+                   "D. E. Aspnes, S. M. Kelso, R. A. Logan, R. Bhat, J. Appl. Phys. 60, 754 (1986), 1.155x + 0.37x² above "
+                   "the GaAs gap at the structure temperature.",
          notes="High-accuracy fit (about 1e-3) below the direct gap, 0 <= x <= 1, up to 3 um. Uses the structure "
                "temperature, so it can model thermal tuning; dn/dT is about 2.6e-4 /K for GaAs near 1 um. Undefined "
-               "(blank) at or above the direct gap; use AlGaAs (Afromowitz) for absorbing GaAs.")
+               "(blank) at or above the direct (Γ) gap; use AlGaAs (Afromowitz) for absorbing GaAs.")
 register("AlGaInP_Adachi", algainp_adachi, "AlxGa0.51-xIn0.49P / GaAs (Adachi)", "GaAs-based", "x (Al)", None,
          x_range=(0, 0.51), bandgap=eg_algainp,
          reference="S. Adachi, H. Kato, A. Moki, K. Ohtsuka, J. Appl. Phys. 75, 478 (1994) (Sellmeier fit to "
