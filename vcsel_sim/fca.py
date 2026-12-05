@@ -43,7 +43,7 @@ import numpy as np
 FAMILY = {
     "AlGaAs": "As", "AlGaAs_Gehrsitz": "As", "InGaAs": "As",
     "AlGaInP": "AlGaInP", "AlGaInP_Adachi": "AlGaInP",
-    "InP": "P", "InGaAsP": "P", "InGaAsP_xy": "P", "InAlGaAs": "P",
+    "InP": "P", "InGaAsP": "P", "InGaAsP_xy": "P", "InAlGaAs": "P", "AlGaAsSb": "As",
     "GaN": "N", "AlGaN": "N", "InGaN": "N", "AlN": "N", "AlInN": "N",
     "GaN_Miyoshi": "N", "AlInN_Miyoshi": "N",
 }

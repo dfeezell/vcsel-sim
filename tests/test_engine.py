@@ -450,3 +450,16 @@ def test_gan_380_uv_xiamen2026_template():
     r = json.loads(api.run_analysis(src))["results"]
     assert abs(r["wavelength"] - 380.1) < 0.3 and r["enhancement"] > 1.55
     assert 0.990 < r["R_top"] < 0.994            # paper: n-DBR T 0.777% at 380 nm
+
+
+def test_algaassb_adachi_and_lattice_match():
+    assert abs(materials.algaassb_y(1.0) - 0.562) < 0.002 and abs(materials.algaassb_y(0.3) - 0.529) < 0.002
+    n_hi = float(materials.index("AlGaAsSb", 1550, 0.15, 0.58).real)
+    n_lo = float(materials.index("AlGaAsSb", 1550, 1.0, 0.56).real)
+    assert abs(n_hi - 3.541) < 0.002 and abs(n_lo - 3.131) < 0.002      # Adachi (1987) eq. 14
+
+
+def test_inp_1550_sb_template():
+    r = json.loads(api.run_analysis((EX / "inp_1550nm_sb_dbr_ucsb.vcsel.json").read_text()))["results"]
+    assert abs(r["wavelength"] - 1550) < 0.5 and r["enhancement"] > 1.85
+    assert 0.975 < r["R_bottom"] < 0.99           # measured bottom DBR transmission 1.2%; model 1.8%

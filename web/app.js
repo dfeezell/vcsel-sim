@@ -214,6 +214,7 @@ const TEMPLATE_FILES = {
   inp_1310_epi: "inp_1310nm_all_epi.vcsel.json",
   inp_1550_wf: "inp_1550nm_wafer_fused.vcsel.json",
   inp_1550_epi: "inp_1550nm_all_epi.vcsel.json",
+  inp_1550_sb: "inp_1550nm_sb_dbr_ucsb.vcsel.json",
 };
 function loadTemplate(name) {
   try {
@@ -314,7 +315,7 @@ function ramp(stops, t) {
 const AL_RAMP = [[0, "#2f6fd0"], [0.15, "#22a6b3"], [0.3, "#37b24d"], [0.5, "#94d82d"], [0.7, "#fcc419"], [0.9, "#ffa94d"], [1, "#fd7e14"]];
 const MAT_COLORS = { AlGaAs: (x) => ramp(AL_RAMP, x), AlGaAs_Gehrsitz: (x) => ramp(AL_RAMP, x), InGaAs: (x) => ramp([[0, "#2f6fd0"], [0.1, "#9c36b5"], [0.3, "#c2255c"]], x),
   InGaAsP: (y) => ramp([[0, "#e599f7"], [1, "#5f3dc4"]], y), InGaAsP_xy: (x, y) => ramp([[0, "#e599f7"], [1, "#5f3dc4"]], y), InP: () => "#f783ac",
-  InAlGaAs: (x) => ramp([[0.3, "#5f3dc4"], [1, "#d0bfff"]], x), AlGaInP: (x) => ramp([[0, "#a61e4d"], [0.51, "#ffc9c9"]], x), AlGaInP_Adachi: (x) => ramp([[0, "#862e9c"], [0.51, "#fcc2d7"]], x),
+  InAlGaAs: (x) => ramp([[0.3, "#5f3dc4"], [1, "#d0bfff"]], x), AlGaAsSb: (x) => ramp([[0.1, "#087f5b"], [1, "#b2f2bb"]], x), AlGaInP: (x) => ramp([[0, "#a61e4d"], [0.51, "#ffc9c9"]], x), AlGaInP_Adachi: (x) => ramp([[0, "#862e9c"], [0.51, "#fcc2d7"]], x),
   GaN: () => "#1864ab", GaN_Miyoshi: () => "#1864ab", AlInN_Miyoshi: () => "#74c0fc", AlN: () => "#a5d8ff", AlInN: (x) => ramp([[0, "#5f3dc4"], [0.82, "#74c0fc"], [1, "#a5d8ff"]], x), Sapphire_c: () => "#e5dbff", SiO2: () => "#e9ecef",
   Si3N4: () => "#ced4da", Ta2O5: () => "#ffd43b", TiO2: () => "#fab005", TiO2_rutile: () => "#f08c00", HfO2: () => "#ffe066",
   Nb2O5: () => "#fcc419", Al2O3: () => "#d0bfff", Al2O3_film: () => "#d0bfff", AlOx: () => "#495057", ITO: () => "#63e6be", Air: () => "#ffffff",
@@ -349,6 +350,10 @@ function matFormula(material, x, y) {
       const grp3 = is0(x) ? "In" : is1(x) ? "Ga" : `In${fx(1 - x)}Ga${fx(x)}`;
       const grp5 = is0(y) ? "P" : is1(y) ? "As" : `As${fx(y)}P${fx(1 - y)}`;
       return grp3 + grp5;
+    }
+    case "AlGaAsSb": {                                         // AlxGa(1-x)As(y)Sb(1-y), y lattice matched to InP
+      const aAs = x * 5.6611 + (1 - x) * 5.6533, aSb = x * 6.1355 + (1 - x) * 6.0959, yy = y > 0 ? y : (aSb - 5.8688) / (aSb - aAs);
+      return `${is1(x) ? "Al" : is0(x) ? "Ga" : `Al${fx(x)}Ga${fx(1 - x)}`}As${fx(yy)}Sb${fx(1 - yy)}`;
     }
     case "InAlGaAs":                                           // (Al0.48In0.52As)_X (Ga0.47In0.53As)_(1-X)
       return is1(x) ? "Al0.48In0.52As" : is0(x) ? "In0.53Ga0.47As" : `In${fx(0.52 * x + 0.53 * (1 - x))}Al${fx(0.48 * x)}Ga${fx(0.47 * (1 - x))}As`;

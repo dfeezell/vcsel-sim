@@ -230,6 +230,53 @@ def eg_inalgaas(X, _=0.0):
     return 0.748 * (1 - X) + 1.45 * X - 0.05 * X * (1 - X)
 
 
+
+# ---- AlGaAsSb lattice matched to InP: S. Adachi, J. Appl. Phys. 61, 4869 (1987) ----------------------------------
+# Binary E0, E0+D0 (Table I) and A, B (Table III) for eq. (14); ternary bowing (Table II) for E0 and D0, interpolated to
+# the quaternary with eq. (17a); A and B interpolated linearly in the four binaries (eq. 15, no bowing).
+_ADACHI87 = {"AlAs": (2.95, 0.28, 25.30, -0.80), "AlSb": (2.30, 0.72, 59.68, -9.53),
+             "GaAs": (1.42, 0.34, 6.30, 9.40), "GaSb": (0.72, 0.74, 4.05, 12.66)}
+_ADACHI87_BOW = {"AlGaAs": (0.37, 0.07), "AlGaSb": (0.47, 0.30), "AlAsSb": (0.0, 0.0), "GaAsSb": (1.20, 0.61)}
+_A_LATT = {"AlAs": 5.6611, "AlSb": 6.1355, "GaAs": 5.6533, "GaSb": 6.0959, "InP": 5.8688}   # Angstrom, Vegard
+
+
+def algaassb_y(x):
+    """As fraction y of AlxGa1-xAsySb1-y lattice matched to InP (Vegard's law)."""
+    a = _A_LATT
+    aAs = x * a["AlAs"] + (1 - x) * a["GaAs"]
+    aSb = x * a["AlSb"] + (1 - x) * a["GaSb"]
+    return (aSb - a["InP"]) / (aSb - aAs)
+
+
+def _adachi87_params(x, y=0.0):
+    y = float(y) if y and y > 0 else algaassb_y(x)    # y <= 0: lattice matched to InP
+    xx = min(max(float(x), 1e-6), 1 - 1e-6)
+    b, w = _ADACHI87, _ADACHI87_BOW
+    def t(p, q, name, u, i):
+        return u * b[p][i] + (1 - u) * b[q][i] + w[name][i] * u * (u - 1)
+    E = []
+    for i in (0, 1):
+        TABC, TABD = t("AlAs", "GaAs", "AlGaAs", xx, i), t("AlSb", "GaSb", "AlGaSb", xx, i)
+        TACD, TBCD = t("AlAs", "AlSb", "AlAsSb", y, i), t("GaAs", "GaSb", "GaAsSb", y, i)
+        E.append((xx * (1 - xx) * (y * TABC + (1 - y) * TABD) + y * (1 - y) * (xx * TACD + (1 - xx) * TBCD))
+                 / (xx * (1 - xx) + y * (1 - y)))
+    lin = lambda i: (xx * y * b["AlAs"][i] + xx * (1 - y) * b["AlSb"][i] + (1 - xx) * y * b["GaAs"][i]
+                     + (1 - xx) * (1 - y) * b["GaSb"][i])
+    return E[0], E[1], lin(2), lin(3)
+
+
+def eg_algaassb(x, y=0.0):
+    return _adachi87_params(x, y)[0]       # direct gap E0 (eq. 17a); high-Al alloys are indirect but transparent here
+
+
+def algaassb(lam, x, y=0.0):
+    E0, D0, A, B = _adachi87_params(x, y)
+    E = np.asarray(_E(lam), dtype=float)
+    f = lambda c: c ** -2 * (2 - np.sqrt(1 + c) - np.sqrt(np.clip(1 - c, 0, None)))
+    eps1 = A * (f(E / E0) + 0.5 * (E0 / (E0 + D0)) ** 1.5 * f(E / (E0 + D0))) + B
+    return np.sqrt(eps1) + 0j
+
+
 def inalgaas(lam, X, _unused=0.0):
     """(Al0.48In0.52As)_X (Ga0.47In0.53As)_(1-X) lattice matched to InP. First-order Sellmeier fit of
     M. J. Mondry, D. I. Babic, J. E. Bowers, L. A. Coldren, IEEE Photon. Technol. Lett. 4, 627 (1992):
@@ -444,6 +491,16 @@ register("InGaAsP_xy", ingaasp_xy, "InGaAsP, any x, y (strained)", "InP-based", 
                    "Afromowitz form. Same model as Vertical's InGaAsP.",
          notes="In(1-x)Ga(x)As(y)P(1-y) with independent x and y (e.g. strained wells). Lattice matched to InP when "
                "y = 2.197x. Unstrained bulk band gap.")
+register("AlGaAsSb", algaassb, "AlGaAsSb / InP (lattice matched)", "InP-based", "x (Al)", "y (As; 0 = lattice matched)",
+         bandgap=eg_algaassb, valid_nm=(1000, 2000),
+         reference="S. Adachi, J. Appl. Phys. 61, 4869 (1987) (eq. 14 with Tables I-III; E0 and D0 by eq. 17a). "
+                   "Lattice match to InP by Vegard's law. Measured AlGaAsSb/AlAsSb DBRs: S. Nakagawa et al., "
+                   "IEEE J. Sel. Top. Quantum Electron. 7, 224 (2001).",
+         notes="AlxGa1-xAsySb1-y. Enter the As fraction y, or y = 0 to set it for lattice match to InP by Vegard's law "
+               "(x = 1: AlAs0.56Sb0.44, x = 0.3: As0.53; grown layers often quote slightly different y). "
+               "Real index only, below the band gap. At 1550 nm the model gives 3.54 for Al0.15 and 3.13 for AlAsSb "
+               "(contrast 0.41); Nakagawa et al. measured about 0.47 for this pair, so DBR reflectivity from this model "
+               "is slightly conservative.")
 register("InAlGaAs", inalgaas, "InAlGaAs / InP (lattice matched)", "InP-based", "X (AlInAs fraction)", None,
          x_range=(0.3, 1.0), bandgap=eg_inalgaas, valid_nm=(800, 2000),
          reference="M. J. Mondry, D. I. Babic, J. E. Bowers, L. A. Coldren, IEEE Photon. Technol. Lett. 4, 627 (1992) "
