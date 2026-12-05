@@ -116,7 +116,7 @@
 <h2>2.1 Toolbar</h2>
 <table>
   <tr><th style="width:24%">Control</th><th>Function</th></tr>
-  <tr><td>File ▾</td><td>New empty design, templates, open a design (<code>.vcsel.json</code>) or Vertical <code>.vrt</code> file, save, save for the old Vertical, CSV exports.</td></tr>
+  <tr><td>File ▾</td><td>New empty design, the Templates ▸ submenu (grouped by material system), open a design (<code>.vcsel.json</code>) or Vertical <code>.vrt</code> file, save, save for the old Vertical, CSV exports.</td></tr>
   <tr><td>Manual</td><td>Opens this manual in a new tab.</td></tr>
   <tr><td>↶ Undo / ↷ Redo</td><td>Step backward and forward through changes to the design (layers, groups, materials, thicknesses, design wavelength, temperature). Keyboard: <span class="kbd">Ctrl</span>+<span class="kbd">Z</span> and <span class="kbd">Ctrl</span>+<span class="kbd">Y</span> (or <span class="kbd">Ctrl</span>+<span class="kbd">Shift</span>+<span class="kbd">Z</span>) when the cursor is not in a text box. Up to 200 steps.</td></tr>
   <tr><td>λ<sub>design</sub></td><td>Design wavelength (nm, 100–20000). Layers whose thickness is given in waves are quarter-wave (etc.) at this wavelength, and indices shown in the editor are evaluated here.</td></tr>
@@ -221,7 +221,7 @@
 <h1>5. Files, templates and export</h1>
 <table>
   <tr><th style="width:30%">Item</th><th>Details</th></tr>
-  <tr><td>Templates</td><td>980 nm InGaAs/GaAs VCSEL; 850 nm GaAs/AlGaAs VCSEL; 450 nm InGaN/GaN VCSEL (AlInN/GaN bottom DBR, Ta<sub>2</sub>O<sub>5</sub>/SiO<sub>2</sub> top DBR, ITO current spreader, five InGaN wells); a Ta<sub>2</sub>O<sub>5</sub>/SiO<sub>2</sub> dielectric DBR.</td></tr>
+  <tr><td>Templates ▸</td><td>A submenu grouped by material system. <b>GaAs-based:</b> 980 nm InGaAs/GaAs VCSEL; 850 nm GaAs/AlGaAs VCSEL. <b>GaN-based:</b> 450 nm InGaN/GaN VCSEL (AlInN/GaN bottom DBR, Ta<sub>2</sub>O<sub>5</sub>/SiO<sub>2</sub> top DBR, ITO current spreader, five InGaN wells). <b>InP-based:</b> 1310 nm and 1550 nm VCSELs, each in two versions. The <i>wafer-fused</i> versions put an InP cavity between GaAs/AlGaAs DBRs (the commercial approach; A. V. Babichev et al., J. Phys. Photonics 7, 032001 (2025)). The <i>all-epitaxial</i> versions use n-doped InAlGaAs/InP DBRs grown on InP; their small index step (about 0.25 at 1550 nm and 0.2 at 1310 nm) needs 40–70 pairs, which shows why wafer fusion is used. All four have the quantum wells on a standing-wave peak and the tunnel junction centered on a null; the Notes field of each design gives the structure and sources. <b>Mirrors:</b> a Ta<sub>2</sub>O<sub>5</sub>/SiO<sub>2</sub> dielectric DBR.</td></tr>
   <tr><td>Save / Open design</td><td><code>.vcsel.json</code>: the complete design (layers, groups, options). The design is also kept in the browser between visits.</td></tr>
   <tr><td>Where files go</td><td>In Chrome and Edge, Save and every export (CSV, .vrt, stack PNG/SVG) open a “Save as” dialog to choose the folder and file name; the dialog remembers the last folder. Firefox and Safari save to the browser’s download folder. Plot PNG/SVG buttons on the charts always download.</td></tr>
   <tr><td>Open Vertical <code>.vrt</code></td><td>Reads old and new Vertical formats: layer tree, repetitions, indices, thicknesses, absorption, doping, layer types. Objects in Vertical's “Extra” area are ignored. Indices are fixed at the stored values; switch a layer to <i>Material model</i> to use the database.</td></tr>

@@ -385,3 +385,22 @@ def test_gan_450_template_resonates_at_450():
     r = json.loads(api.run_analysis(d))["results"]
     assert abs(r["wavelength"] - 450) < 0.05
     assert r["enhancement"] > 1.7
+
+
+def test_inp_templates_resonate_and_place_tj_on_null():
+    import json
+    import numpy as np
+    from vcsel_sim import api
+    for fn, lam in (("inp_1310nm_wafer_fused", 1310), ("inp_1310nm_all_epi", 1310),
+                    ("inp_1550nm_wafer_fused", 1550), ("inp_1550nm_all_epi", 1550)):
+        d = (EX / f"{fn}.vcsel.json").read_text()
+        R = json.loads(api.run_analysis(d, json.dumps({"spacing_passive": 0.05, "spacing_active": 0.05})))
+        r = R["results"]
+        assert abs(r["wavelength"] - lam) < 0.05, fn
+        assert r["enhancement"] > 1.7, fn
+        assert 0 < r["threshold_gain"] < 1000, fn
+        z, E = np.array(R["field"]["z"]), np.array(R["field"]["E2"])
+        lt = [x for x in json.loads(api.layer_table(d))["layers"] if "(TJ)" in x["path"]]
+        a, b = lt[0]["z_top_nm"], lt[-1]["z_top_nm"] + lt[-1]["thickness_nm"]
+        m = (z >= a - 80) & (z <= b + 80)
+        assert abs(z[m][np.argmin(E[m])] - (a + b) / 2) < 1.0, fn

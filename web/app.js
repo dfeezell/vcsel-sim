@@ -205,10 +205,18 @@ function setDesign(d, rerun = true) {
   $("#r-min").value = Math.round(lam * 0.85); $("#r-max").value = Math.round(lam * 1.15);
   changed(rerun);
 }
+const TEMPLATE_FILES = {
+  gan_450: "gan_450nm_vcsel.vcsel.json",
+  inp_1310_wf: "inp_1310nm_wafer_fused.vcsel.json",
+  inp_1310_epi: "inp_1310nm_all_epi.vcsel.json",
+  inp_1550_wf: "inp_1550nm_wafer_fused.vcsel.json",
+  inp_1550_epi: "inp_1550nm_all_epi.vcsel.json",
+};
 function loadTemplate(name) {
   try {
-    if (name === "gan_450") {
-      fetch("examples/gan_450nm_vcsel.vcsel.json").then((r) => r.json()).then((d) => setDesign(d)).catch((e) => toast(e.message, true));
+    const file = TEMPLATE_FILES[name];
+    if (file) {
+      fetch("examples/" + file).then((r) => r.json()).then((d) => setDesign(d)).catch((e) => toast(e.message, true));
       return;
     }
     setDesign(call("template", name).design);
@@ -1264,6 +1272,9 @@ $$("#tabs button").forEach((b) => b.addEventListener("click", () => {
   window.dispatchEvent(new Event("resize"));
 }));
 document.addEventListener("click", (e) => {
+  const sb = e.target.closest(".submenu-btn");
+  if (sb) { sb.parentElement.classList.toggle("open"); return; }
+  if (!e.target.closest(".submenu") || e.target.closest("[data-act]")) $$(".submenu.open").forEach((x) => x.classList.toggle("open", false));
   const m = e.target.closest("[data-menu]");
   $$(".menu-list").forEach((l) => { if (!m || l.id !== "menu-" + m.dataset.menu) l.classList.remove("open"); });
   if (m) $("#menu-" + m.dataset.menu).classList.toggle("open");
