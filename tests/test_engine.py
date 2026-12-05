@@ -412,4 +412,4 @@ def test_gan_440_stanley_meijo_template():
     d = (EX / "gan_440nm_10lambda_stanley_meijo.vcsel.json").read_text()
     r = json.loads(api.run_analysis(d))["results"]
     assert abs(r["wavelength"] - 440.1) < 0.5   # paper: 440.1 nm
-    assert r["enhancement"] > 1.6
+    assert r["enhancement"] > 1.75   # wells centered on the peak
