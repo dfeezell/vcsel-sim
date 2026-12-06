@@ -626,3 +626,16 @@ def test_dbr_design_section_grading_options():
     assert "grading" not in abrupt["groups"][1] or not abrupt["groups"][1]["grading"]
     assert own["groups"][1]["grading"]["profile"] == "biparabolic" and own["groups"][1]["grading"]["thickness_nm"] == 10
     assert same["at_design"]["R"] != abrupt["at_design"]["R"]
+
+
+def test_dispersion_self_consistency_converges_from_offset_start():
+    # strongly dispersive stack (GaN near its gap at 380 nm): the mode with indices evaluated at Re(lambda)
+    # must converge from a start 0.3% away (a plain fixed-point loop oscillates with factor ~ -0.8 per pass)
+    import json, pathlib
+    from vcsel_sim import api
+    s = api._structure((pathlib.Path(__file__).parent.parent / "examples" / "gan_380nm_uv_xiamen2026.vcsel.json").read_text())
+    m = laser.Model(s)
+    ref = laser.analyze(s).wavelength
+    lc = laser._mode_at_gain(m, complex(ref * 1.003, 0.01), 0.0)
+    again = laser.cold_cavity_mode(m, lc, gain=0.0)            # indices frozen at the returned Re(lambda)
+    assert abs(again.real - lc.real) < 1e-9 * ref

@@ -52,7 +52,7 @@
   <div class="t2">User manual: operation and physics</div>
   <div class="t3">
     One-dimensional transfer-matrix design tool for vertical-cavity surface-emitting lasers<br>
-    Phase 1 (1D) &nbsp;·&nbsp; simulator version 3.75 &nbsp;·&nbsp; manual revision {{DATE}}<br>
+    Phase 1 (1D) &nbsp;·&nbsp; simulator version 3.76 &nbsp;·&nbsp; manual revision {{DATE}}<br>
     Simulator: <span class="mono">https://dfeezell.github.io/vcsel-sim/</span><br>
     Source: <span class="mono">https://github.com/dfeezell/vcsel-sim</span>
   </div>
@@ -283,7 +283,7 @@
   <tr><td colspan="4"><b>Mirrors</b></td></tr>
   <tr><td>Dielectric DBR</td><td>—</td><td>Ta<sub>2</sub>O<sub>5</sub>/SiO<sub>2</sub> mirror on its own (no active layer, so only the Reflectance and DBR tabs apply).</td><td>—</td></tr>
 </table>
-<div class="note">The quantum-well index comes from bulk models: strain and confinement are not modeled. Some wells (compressively strained or highly confined, for example the red InGaP, the 1310 nm InAlGaAs and some InGaN wells) therefore have a model bulk gap slightly above the photon energy, and their index is taken from the model at or just above its gap, where it can be noticeably too high: 2.99 for the In<sub>0.18</sub>Ga<sub>0.82</sub>N wells at 450 nm, against 2.43 for GaN. The wells are thin, but not negligible: with n = 2.6 instead, the 450 nm template's λ<sub>las</sub> moves by 2 nm before re-tuning. Where a better well index is known, enter it as a fixed n. The gain itself is a single number and is not affected; the Retarget preview lists such wells.</div>
+<div class="note">The quantum-well index comes from bulk models: strain and confinement are not modeled. Some wells (compressively strained or highly confined, for example the red InGaP, the 1310 nm InAlGaAs and some InGaN wells) therefore have a model bulk gap slightly above the photon energy, so their index is taken from the model close to its gap. Real material also has its highest index right at its absorption edge, so the high values are expected: 2.99 for the In<sub>0.18</sub>Ga<sub>0.82</sub>N wells at 450 nm against 2.43 for GaN, similar to the n = 3.0 for In<sub>0.1</sub>Ga<sub>0.9</sub>N wells against 2.55 for GaN used in a published InGaN VCSEL simulation (J. Piprek, ed., <i>Nitride Semiconductor Devices: Principles and Simulation</i>, Wiley-VCH 2007, Table 19.1, from the Laws et al. formula). The wells are thin but not negligible: with n = 2.6 instead, the 450 nm template's λ<sub>las</sub> moves by 2 nm before re-tuning. Where a measured well index is known, enter it as a fixed n. The gain itself is a single number and is not affected; the Retarget preview lists such wells.</div>
 
 <h2>5.2 Using the engine from Python</h2>
 <p>The <code>vcsel_sim</code> package needs only numpy:</p>
@@ -356,7 +356,7 @@ a = analyze(s); print(a.threshold_gain, a.wavelength)</p>
 <span class="eq">∫<sub>0</sub><sup>d</sup> |E|² du = |A|² F(−2k″) + |B|² F(2k″) + 2 Re[A B* F(2ik′)],&nbsp;&nbsp;&nbsp; F(c) = (e<sup>cd</sup> − 1)/c</span>
 <p>The first two terms are the two traveling waves, which grow or decay inside a layer with gain or loss; the last is their interference, the standing wave. No result depends on a sampling grid: the <i>Sampling</i> boxes only set how densely the curve is drawn.</p>
 <h2>7.4 Dispersion and group index</h2>
-<p>Every index is evaluated at the wavelength being solved for (for a mode, the real part of its complex wavelength, re-evaluated until it stops moving), so material dispersion enters the resonance, the threshold and the spectra self-consistently. The group index n<sub>g</sub> = n − λ dn/dλ of each layer, used for the stored energy (Sections 9.2 and 9.4), is a central difference (±0.1% in λ) of the same model, except in the active layers, where n<sub>g</sub> = n (Section 9.2). Graded interfaces and graded layers enter as staircases of thin uniform sub-layers (Section 11.1).</p>
+<p>Every index is evaluated at the wavelength being solved for (for a mode, the real part of its complex wavelength, updated by a secant iteration until it stops moving), so material dispersion enters the resonance, the threshold and the spectra self-consistently. The group index n<sub>g</sub> = n − λ dn/dλ of each layer, used for the stored energy (Sections 9.2 and 9.4), is a central difference (±0.1% in λ) of the same model, except in the active layers, where n<sub>g</sub> = n (Section 9.2). Graded interfaces and graded layers enter as staircases of thin uniform sub-layers (Section 11.1).</p>
 
 <h1>8. Threshold condition and order of operations</h1>
 <h2>8.1 Threshold condition</h2>
@@ -477,6 +477,9 @@ For mirrors with R above about 99% the difference is below 0.5% (below 0.1% for 
   <li><b>Band-edge regions.</b> The Afromowitz AlGaAs model exaggerates features right at the band gap (Section 12.1).</li>
   <li><b>Interfaces</b> are abrupt except inside graded DBR groups, where the grade is a staircase of thin steps (Section 11.1). Grades elsewhere in the structure use graded layers (Section 3.4), the same staircase in one stack item.</li>
   <li><b>Metals and very thin layers</b> use bulk optical constants.</li>
+  <li><b>One longitudinal mode.</b> The solver reports the mode nearest λ<sub>design</sub>. Without a gain spectrum it cannot say which mode lases first; in a long or detuned cavity a neighboring mode can have a lower threshold. Check by running the analysis with λ<sub>design</sub> moved by one mode spacing, or with a sweep of λ<sub>design</sub>.</li>
+  <li><b>“Output” into an absorbing exit medium or substrate</b> is counted as transmission, because it leaves the stack, although it is absorbed there: for example the “top” efficiency of the InP Sb templates (a semi-infinite Au top) and the “bottom” efficiency of GaAs designs below 870 nm (an absorbing GaAs substrate).</li>
+  <li><b>Index models near a band edge.</b> The dispersion models have undamped band edges, so within a few tens of meV of a passive layer's gap its group index (used for Γ and τ<sub>p</sub>) can be overstated; real material has a broadened edge. Examples: the Al<sub>0.12</sub>GaAs layers of the 795 nm template (n<sub>g</sub>/n = 1.87) and the GaN of the 380 nm template (1.81 with the AlGaN model, 1.39 with Barker's GaN).</li>
 </ul>
 
 <h1>16. References</h1>

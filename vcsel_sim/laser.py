@@ -165,16 +165,36 @@ def cold_cavity_mode(model: Model, lam_guess, gain=0.0, maxit=60):
     return lam
 
 
-def _mode_at_gain(model: Model, lam_start, g, maxit=8):
+def _mode_at_gain(model: Model, lam_start, g, maxit=20):
     """Quasi-normal mode with material gain g in the active layers, the indices evaluated at Re(lambda)
-    (re-evaluated until Re(lambda) stops moving, so dispersion is included)."""
-    lam = complex(lam_start)
+    (dispersion included self-consistently). Solves Re lambda = F(Re lambda), where F is the mode found with the
+    indices frozen at the trial wavelength, by a secant iteration on F(x) - x: a plain fixed-point iteration
+    converges with factor ~(1 - n_g/n) per pass, which is slow and oscillating in strongly dispersive stacks."""
+    tol = 1e-12 * abs(complex(lam_start))
+    x0 = complex(lam_start)
+    F0 = cold_cavity_mode(model, x0, gain=g)
+    h0 = F0.real - x0.real
+    if abs(h0) < tol or not np.isfinite(F0.real):
+        return F0
+    x1 = complex(F0.real, F0.imag)
+    F1 = cold_cavity_mode(model, x1, gain=g)
     for _ in range(maxit):
-        new = cold_cavity_mode(model, lam, gain=g)
-        if abs(new.real - lam.real) < 1e-12 * abs(lam):
-            return new
-        lam = new
-    return lam
+        if not np.isfinite(F1.real):
+            return F1
+        h1 = F1.real - x1.real
+        if abs(h1) < tol:
+            return F1
+        if h1 != h0:
+            xr = x1.real - h1 * (x1.real - x0.real) / (h1 - h0)
+        else:
+            xr = F1.real
+        # never step farther than the plain fixed-point update would by more than a few times
+        if abs(xr - x1.real) > 4 * abs(h1) + 1e-9:
+            xr = x1.real + 4 * abs(h1) * np.sign(xr - x1.real)
+        x0, h0 = x1, h1
+        x1 = complex(xr, F1.imag)
+        F1 = cold_cavity_mode(model, x1, gain=g)
+    return F1
 
 
 def solve_threshold(model: Model, lam_guess=None, g_guess=None, tol=1e-12, maxit=60) -> ThresholdResult:
