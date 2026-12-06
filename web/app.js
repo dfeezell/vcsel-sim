@@ -964,7 +964,7 @@ const RES = [
   ["Operating point", [
     ["wavelength", "Lasing wavelength", "nm", "Wavelength at which the structure supports an outgoing-only field with gain"],
     ["threshold_gain", "Threshold material gain g<sub>th</sub>", "cm⁻¹", "Gain applied uniformly to all active layers", "Gth (cm^-1)"],
-    ["modal_gain", "Threshold modal gain Γg<sub>th</sub>", "cm⁻¹", "= α<sub>i</sub> + α<sub>m</sub>"],
+    ["modal_gain", "Threshold modal gain Γg<sub>th</sub>", "cm⁻¹", "Γ × g<sub>th</sub> (= α<sub>i</sub> + α<sub>m</sub> with the linear conversion)"],
     ["photon_energy", "Photon energy", "eV"], ["lifetime_ps", "Photon lifetime τ<sub>p</sub>", "ps", "stored energy / power lost (absorption + output), with the group index n<sub>g</sub> of each layer"]]],
   ["Round-trip budget (fractions per round trip)", [
     ["rt_gain", "Round-trip gain", "", "2 g<sub>th</sub> L<sub>a</sub> Γ<sub>enh</sub>", "round trip gain"],
@@ -974,6 +974,7 @@ const RES = [
   ["Losses per unit length (using the energy-based L below)", [
     ["alpha_i", "Internal loss α<sub>i</sub>", "cm⁻¹", "RT loss / 2L (linear) or −ln(1 − RT loss)/2L (exact)"], ["alpha_m", "Mirror loss α<sub>m</sub>", "cm⁻¹", "(1/2L) ln(1/(R<sub>top</sub>R<sub>bottom</sub>))"],
     ["alpha_m_top", "   … top mirror", "cm⁻¹"], ["alpha_m_bottom", "   … bottom mirror", "cm⁻¹"],
+    ["alpha_total", "Total loss α<sub>i</sub> + α<sub>m</sub>", "cm⁻¹", "equals Γg<sub>th</sub> with the linear conversion; with the exact one it is larger by about T/2 of the largest round-trip fraction T (Manual 9.3)"],
     ["R_top", "Effective R<sub>top</sub>", "", "exp(−trans. up) (linear) or 1 − trans. up (exact)"], ["R_bottom", "Effective R<sub>bottom</sub>", "", "exp(−trans. down) (linear) or 1 − trans. down (exact)"]]],
   ["Confinement", [
     ["active_thickness", "Active thickness L<sub>a</sub>", "nm", "sum of active layers", "active thickness (nm)"],
@@ -1015,7 +1016,7 @@ function cavityRows(C, showV) {
   h += row(`Bottom DBR penetration L<sub>eff,2</sub>`, K.L_eff_bottom, "nm", "Coldren A7.25");
   h += row("Effective cavity length L", K.L, "nm", "L<sub>cav</sub> + L<sub>eff,1</sub> + L<sub>eff,2</sub>");
   h += row("Confinement factor Γ", K.confinement, "", "Γ<sub>enh</sub> L<sub>a</sub> / L (Vertical column: Vertical's Γ<sub>enh</sub> and round-trip values)", KV.confinement);
-  h += row("Modal gain Γg<sub>th</sub>", K.modal_gain, "cm⁻¹", K.rt_model === "linear" ? "Γ g<sub>th</sub> = ⟨α<sub>i</sub>⟩ + α<sub>m</sub>" : `⟨α<sub>i</sub>⟩ + α<sub>m</sub> (exact); Γ g<sub>th</sub> = ${fmt(K.modal_gain_gamma_g, 6)}`, KV.modal_gain);
+  h += row("Modal gain Γg<sub>th</sub>", K.modal_gain, "cm⁻¹", K.rt_model === "linear" ? "Γ g<sub>th</sub> = ⟨α<sub>i</sub>⟩ + α<sub>m</sub>" : `Γ g<sub>th</sub>; ⟨α<sub>i</sub>⟩ + α<sub>m</sub> (exact) = ${fmt(K.alpha_total, 6)}`, KV.modal_gain);
   const lin = K.rt_model === "linear", X = K.alt, xn = lin ? "exact" : "linear";
   h += row("Internal loss ⟨α<sub>i</sub>⟩", K.alpha_i, "cm⁻¹", `${lin ? "RT loss / 2L (linear, as Vertical)" : "−ln(1 − RT loss)/2L (exact)"}; ${xn}: ${fmt(X.alpha_i, 6)}`, KV.alpha_i);
   h += row("Mirror loss α<sub>m</sub>", K.alpha_m, "cm⁻¹", `(1/L) ln(1/√(R<sub>up</sub>R<sub>down</sub>))${lin ? " = RT transmission / 2L" : ""}; ${xn}: ${fmt(X.alpha_m, 6)}`, KV.alpha_m);

@@ -100,7 +100,7 @@ def test_cavity_report_ece577():
     K = rep["coldren"]
     assert rep["complete"]
     assert K["L"] == pytest.approx(rep["L_cav"] + K["L_eff_top"] + K["L_eff_bottom"])
-    assert K["modal_gain"] == pytest.approx(K["alpha_i"] + K["alpha_m"], rel=1e-9)   # self-consistency
+    assert K["modal_gain"] == pytest.approx(K["alpha_i"] + K["alpha_m"], rel=1e-9)   # self-consistency (linear)
     assert K["alpha_m"] == pytest.approx(a.rt_transmission / (2 * K["L"] * 1e-7), rel=1e-9)   # linear form
     assert abs(2 * K["chi"] - round(2 * K["chi"])) < 0.15        # close to a half-wave multiple
 
@@ -125,7 +125,11 @@ def test_exact_round_trip_model():
     assert lin.R_top == pytest.approx(np.exp(-lin.rt_transmission_top))
     assert 0 < ex.alpha_i / lin.alpha_i - 1 < 0.01                        # -ln(1-x) > x, small difference
     K = cavity.cavity_report(laser.Model(s), ex)["coldren"]
-    assert K["modal_gain"] == pytest.approx(K["alpha_i"] + K["alpha_m"], rel=1e-12)
+    assert K["alpha_total"] == pytest.approx(K["alpha_i"] + K["alpha_m"], rel=1e-12)
+    assert K["modal_gain"] == pytest.approx(K["confinement"] * ex.threshold_gain, rel=1e-12)
+    assert ex.modal_gain == pytest.approx(ex.confinement * ex.threshold_gain, rel=1e-12)   # Gamma g_th in both modes
+    assert ex.alpha_total == pytest.approx(ex.alpha_i + ex.alpha_m, rel=1e-12)
+    assert ex.alpha_total > ex.modal_gain                                  # -ln(1-x) > x
     assert K["alt"]["rt_model"] == "linear"
 
 

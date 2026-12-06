@@ -176,8 +176,8 @@ def cavity_report(model, analysis):
         ai2, am2, Rup2, Rdn2 = losses(rt_l, t_up, t_dn, Lcm, other)
         return {
             "rt_model": mode, "L": L, "L_eff_top": Lt, "L_eff_bottom": Lb, "confinement": gam,
-            # linear: Gamma*g_th (identical to alpha_i + alpha_m); exact: alpha_i + alpha_m
-            "modal_gain": gam * a.threshold_gain if mode == "linear" else ai + am,
+            # Gamma*g_th in both modes; alpha_i + alpha_m equals it exactly only in the linear conversion
+            "modal_gain": gam * a.threshold_gain, "alpha_total": ai + am,
             "modal_gain_gamma_g": gam * a.threshold_gain,
             "alpha_i": ai, "alpha_m": am, "R_up": Rup, "R_down": Rdn,
             "alt": {"rt_model": other, "alpha_i": ai2, "alpha_m": am2, "R_up": Rup2, "R_down": Rdn2},

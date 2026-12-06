@@ -161,7 +161,7 @@ def run_analysis(design_json, options_json="{}"):
         return fail(e)
 
 
-SWEEP_KEYS = ["wavelength", "threshold_gain", "modal_gain", "confinement", "enhancement", "alpha_i", "alpha_m",
+SWEEP_KEYS = ["wavelength", "threshold_gain", "modal_gain", "confinement", "enhancement", "alpha_i", "alpha_m", "alpha_total",
               "alpha_m_top", "alpha_m_bottom", "R_top", "R_bottom", "ext_eff", "ext_eff_top", "ext_eff_bottom",
               "slope_top", "slope_bottom", "lifetime_ps", "effective_length", "converged"]
 

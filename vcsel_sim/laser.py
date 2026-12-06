@@ -408,7 +408,7 @@ class Analysis:
     active_thickness: float               # nm
     confinement: float                    # longitudinal confinement factor Gamma (energy based)
     effective_length: float               # nm, L = Gamma_enh * L_a / Gamma
-    modal_gain: float                     # Gamma * g_th, cm^-1
+    modal_gain: float                     # Gamma * g_th, cm^-1 (both round-trip conversions)
     # --- losses per unit length (cm^-1) using L
     alpha_i: float
     alpha_m: float
@@ -437,6 +437,7 @@ class Analysis:
     matrix: tuple = ()                    # characteristic matrix bottom->top, this program's convention
     matrix_vertical: tuple = ()           # same matrix in Vertical's sign convention (exp(+i w t))
     vertical: dict = field(default_factory=dict)   # quantities computed with Vertical's numerical conventions
+    alpha_total: float = 0.0              # alpha_i + alpha_m (= Gamma g_th exactly only in the linear conversion)
     rt_model: str = "linear"              # how round-trip fractions were converted (see rt_to_per_length)
     confinement_model: str = "dispersive" # energy weighting of Gamma: n n_g |E|^2 (dispersive) or n^2 |E|^2
     field: Optional[FieldProfile] = None
@@ -603,7 +604,7 @@ def analyze(structure: Structure, lam_guess=None, g_guess=None, normalize="botto
         rt_gain=rt_gain, rt_loss=rt_loss, rt_transmission=rt_t,
         rt_transmission_top=rt_t_top, rt_transmission_bottom=rt_t_bot,
         enhancement=enh, active_thickness=La, confinement=gamma, effective_length=Leff,
-        modal_gain=(gamma * g if rt_model != "exact" else a_i + a_mt + a_mb), alpha_i=a_i, alpha_m=a_mt + a_mb,
+        modal_gain=gamma * g, alpha_total=a_i + a_mt + a_mb, alpha_i=a_i, alpha_m=a_mt + a_mb,
         alpha_m_top=a_mt, alpha_m_bottom=a_mb, R_top=R_t, R_bottom=R_b, rt_model=rt_model,
         confinement_model=confinement_model,
         internal_efficiency=internal_efficiency, ext_eff=eta_t + eta_b, ext_eff_top=eta_t,
