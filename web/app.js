@@ -1126,7 +1126,7 @@ function initDbrTab() {
     dbrSyncX(w);
   });
   ["#dbr-lam", "#dbr-pairs", "#dbr-min", "#dbr-max", "#dbr-thr", "#dbr-grade", "#dbr-grade-t"].forEach((sel) => $(sel).addEventListener("change", busy(() => runDbr(), "Designing the DBR…")));
-  $("#tab-dbr").addEventListener("change", (e) => { if (e.isTrusted && e.target.closest(".dbr-medium, #dbr-lam, #dbr-pairs")) S.dbrAuto = false; }, true);
+  $("#tab-dbr").addEventListener("change", (e) => { if (e.isTrusted && e.target.closest(".dbr-medium, #dbr-lam, #dbr-pairs, #dbr-grade, #dbr-grade-t")) { S.dbrAuto = false; dbrSrc("Edited by hand. <b>From design</b> copies the design's own mirror again."); } }, true);
   $("#btn-dbr-fromdesign").addEventListener("click", busy(() => { if (dbrFromDesign(true)) runDbr(); }, "Designing the DBR…"));
   $("#dbr-pairs-mode").addEventListener("change", plotDbr);
   $("#dbr-role").addEventListener("change", () => { dbrRoleLabels(); if (S.dbrAuto !== false && dbrFromDesign()) withBusy(() => runDbr()); else renderDbrStructure(); });
@@ -1185,19 +1185,47 @@ function dbrSetMedium(k, L) {
   w.querySelector(".dbr-y").value = L.y ?? 0;
   dbrSyncX(w);
 }
+// The two layers and grading of a mirror group, or null if the group is not a simple pair: either two layers
+// (with the group's own graded interfaces, if any), or four layers A, grade, B, grade where the two grades are
+// graded layers of the same alloy and thickness in nm (as in the published-device templates).
+function dbrPair(g) {
+  const ch = g.children;
+  if (ch.some((c) => c.kind === "group")) return null;
+  if (ch.length === 2) return { kids: ch, grading: isGraded(g) ? g.grading : null };
+  if (ch.length === 4) {
+    const [a, ga, b, gb] = ch, same = ch.every((c) => c.material === a.material);
+    const nm = (L) => (L.thickness_unit || "nm") === "nm";
+    if (same && !a.grade && !b.grade && ga.grade && gb.grade && nm(ga) && nm(gb) && Math.abs(ga.thickness - gb.thickness) < 1e-6
+        && ga.grade.profile === gb.grade.profile && ["linear", "biparabolic"].includes(ga.grade.profile || "linear"))
+      return { kids: [a, b], grading: { profile: ga.grade.profile || "linear", thickness_nm: +ga.thickness, steps: ga.grade.steps, layers: true } };
+  }
+  return null;
+}
+function dbrGroups(items, role, out = []) {
+  for (const it of items) if (it.kind === "group") { if (it.role === role) out.push(it); else dbrGroups(it.children, role, out); }
+  return out;
+}
+function dbrSrc(html) { const e = $("#dbr-src"); if (e) e.innerHTML = html; }
 function dbrFromDesign(explicit = false) {
   if (!S.design) return false;
-  const v = dbrView(); const role = v.up ? "top_dbr" : "bottom_dbr";
-  const g = dbrFindGroup(S.design.stack, role);
-  const kids = g ? g.children.filter((c) => c.kind !== "group") : [];
-  if (!g || kids.length !== 2 || g.children.length !== 2) {
-    if (explicit) toast(`The design has no ${v.up ? "top" : "bottom"} DBR group of two layers to copy (mark the mirror group's role as ${v.up ? "Top" : "Bottom"} DBR).`, true);
+  const v = dbrView(); const role = v.up ? "top_dbr" : "bottom_dbr", side = v.up ? "top" : "bottom";
+  const all = dbrGroups(S.design.stack, role);
+  // a mirror made of several sections (e.g. a few low-contrast pairs next to the cavity, then the main mirror):
+  // show the main section (most pairs), seen from the cavity layer next to the whole mirror
+  const g = all.length ? all.reduce((a, b) => ((b.repeats | 0) > (a.repeats | 0) ? b : a)) : null;
+  const near = all.length ? (v.up ? all[all.length - 1] : all[0]) : null;
+  const pr = g ? dbrPair(g) : null;
+  if (!pr) {
+    const why = !g ? `The design has no group with role ${v.up ? "Top" : "Bottom"} DBR`
+      : `The design's ${esc(g.name || side + " DBR")} is not a two-layer pair (${g.children.length} items)`;
+    if (explicit) toast(`${why}, so there is nothing to copy (mark the mirror group's role as ${v.up ? "Top" : "Bottom"} DBR).`, true);
+    dbrSrc(`${why}, so the settings below are <b>not</b> taken from this design.`);
     return false;
   }
   const leaves = dbrLeaves(S.design.stack);
-  const idx = leaves.map((x, i) => (x.g === g ? i : -1)).filter((i) => i >= 0);
+  const idx = leaves.map((x, i) => (x.g === near ? i : -1)).filter((i) => i >= 0);
   // 1st layer = the one that touches the cavity: the top child of a bottom DBR, the bottom child of a top DBR
-  const [first, second] = v.up ? [kids[1], kids[0]] : [kids[0], kids[1]];
+  const [first, second] = v.up ? [pr.kids[1], pr.kids[0]] : [pr.kids[0], pr.kids[1]];
   const cav = v.up ? leaves[idx[idx.length - 1] + 1]?.L : leaves[idx[0] - 1]?.L;
   const inc = v.cavity ? cav : (v.up ? S.design.substrate : S.design.top);
   const ext = v.up ? S.design.top : S.design.substrate;
@@ -1207,6 +1235,18 @@ function dbrFromDesign(explicit = false) {
   $("#dbr-pairs").value = Math.min(Math.max(1, g.repeats | 0), DBR_MAX_PAIRS); $("#dbr-pairs").dataset.good = $("#dbr-pairs").value;
   $("#dbr-min").value = Math.round(lam * 0.8); $("#dbr-max").value = Math.round(lam * 1.2);
   $("#dbr-min").dataset.good = $("#dbr-min").value; $("#dbr-max").dataset.good = $("#dbr-max").value;
+  $("#dbr-grade").value = pr.grading ? pr.grading.profile : "none";
+  if (pr.grading) $("#dbr-grade-t").value = fmt(+pr.grading.thickness_nm, 4);
+  $("#dbr-grade-t").disabled = !pr.grading;
+  const gname = g.name || side + " DBR";
+  const det = [new RegExp(`\\b${g.repeats} pairs`).test(gname) ? "" : `${g.repeats} pairs`,
+    pr.grading ? `${fmt(+pr.grading.thickness_nm, 4)} nm ${pr.grading.profile === "biparabolic" ? "bi-parabolic" : "linear"} grades` : ""].filter(Boolean).join(", ");
+  let msg = `Taken from the design's <b>${esc(gname)}</b>${det ? ` (${det})` : ""}.`;
+  if (pr.grading && pr.grading.layers)
+    msg += ` Its grades are graded layers with their own thicknesses; here they are drawn as interface grades with the Bragg period kept, so R is a close approximation.`;
+  if (all.length > 1)
+    msg += ` The ${side} DBR has ${all.length} sections (${all.map((x) => x.repeats + " pairs").join(" + ")}); this tab shows the main one (${g.repeats} pairs) as if it touched the cavity. The Reflectance tab shows the whole mirror.`;
+  dbrSrc(msg);
   S.dbrAuto = true;
   return true;
 }
