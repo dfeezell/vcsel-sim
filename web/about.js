@@ -1,6 +1,6 @@
 /* Help & theory text for the "Help & theory" tab. */
 window.ABOUT_HTML = `
-<p class="note"><b>Version 3.70</b> (December 2026). This tab is a short summary. The full <a href="docs/VCSEL_Simulator_Manual.pdf" target="_blank" rel="noopener">user manual (PDF)</a> covers operation, the physics, assumptions and limitations in detail.</p>
+<p class="note"><b>Version 3.71</b> (December 2026). This tab is a short summary. The full <a href="docs/VCSEL_Simulator_Manual.pdf" target="_blank" rel="noopener">user manual (PDF)</a> covers operation, the physics, assumptions and limitations in detail.</p>
 <h2>Getting started</h2>
 <p>The quickest start is <b>File ▸ Templates</b>, grouped by material system (GaAs, InP, GaN). Each template follows a published device, and its <b>Design notes</b> tab gives
 the source paper, the published layer values, and every choice made where the paper is silent (for example spacer thicknesses solved to put the wells on a standing-wave peak).
@@ -59,7 +59,7 @@ and mirror reflectances can be done two ways, chosen on the Results tab:</p>
 <p>The field sampling on the Field tab only sets how finely |E|² is plotted. Every integral (gain, loss, Γ<sub>enh</sub>, confinement) is done analytically,
 and the peak |E|² is refined inside its layer, so the results do not depend on the sampling. The Vertical column always uses Vertical's 0.1 nm rule.</p>
 <h3>DBR design tab</h3>
-<p>Designs a quarter-wave mirror on its own. First choose the <b>Mirror</b> viewpoint: <i>Bottom DBR</i> (from the cavity, looking down), <i>Top DBR</i> (from the cavity, looking up),
+<p>Designs a DBR mirror on its own, for a VCSEL or as a stand-alone coating: a single quarter-wave stack or a graded multi-section mirror. First choose the <b>Mirror</b> viewpoint: <i>Bottom DBR</i> (from the cavity, looking down), <i>Top DBR</i> (from the cavity, looking up),
 or a stand-alone mirror lit from above or from below. For the two DBR choices the incident medium is the cavity layer next to the mirror and the 1st layer is the one touching the cavity;
 the drawing shows the mirror as it will sit in the stack (a top DBR has the cavity side at the bottom), and Insert keeps the 1st layer next to the cavity.
 Then choose the two layers and the exit medium, and set the number of pairs.
