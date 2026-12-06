@@ -1,5 +1,6 @@
 """Gain-curve, threshold-current and modulation post-processing (vcsel_sim/gain.py)."""
 import math
+import pathlib
 
 import pytest
 
@@ -66,3 +67,34 @@ def test_fit_points_recovers_coldren_parameters():
     assert f["fit"] == pytest.approx((50, -10, 1100), rel=1e-8, abs=1e-8)
     f2 = gain.fit_points(J, 1200 * np.log(J / 50), three=False)
     assert f2["two"] == pytest.approx((50, 1200), rel=1e-10)
+
+
+def test_spectral_factor_shapes_and_measured():
+    S, i = gain.spectral_factor({"mode": "shape", "peak_nm": 970, "fwhm_nm": 40}, 980)
+    assert S == pytest.approx(1 - 0.5 * 0.25) and i["detuning_nm"] == pytest.approx(10)
+    S, _ = gain.spectral_factor({"mode": "shape", "peak_nm": 970, "fwhm_nm": 40, "shape": "lorentzian"}, 990)
+    assert S == pytest.approx(0.5)                     # half maximum at FWHM/2
+    S, _ = gain.spectral_factor({"mode": "shape", "peak_nm": 970, "fwhm_nm": 40, "dlam_dT": 0.3, "T_ref": 23}, 980, 56.333333333)
+    assert S == pytest.approx(1.0)                     # +33.3 K x 0.3 nm/K moves the peak onto the mode
+    S, i = gain.spectral_factor({"mode": "measured", "lam": [950, 960, 970, 980, 990], "g": [-200, 500, 1000, 800, 0]}, 975)
+    assert S == pytest.approx(0.9) and i["peak_nm"] == 970
+    with pytest.raises(ValueError):
+        gain.spectral_factor({"mode": "measured", "lam": [950, 960, 970], "g": [1, 2, 1]}, 980)
+    assert gain.spectral_factor({"mode": "off"}, 980)[0] == 1.0
+
+
+def test_detuning_raises_threshold_current_through_peak_gain():
+    """With S < 1 the well's peak gain must reach g_th/S: J_th equals the on-peak J_th at gain g_th/S."""
+    import json
+    from vcsel_sim import api
+    d = json.loads((pathlib.Path(__file__).resolve().parent.parent / "examples" / "gaas_980nm_vcsel.vcsel.json").read_text())
+    d["active_region"] = {"enabled": True, "curve": {"key": "ingaas_gaas_80A"}, "diameter_um": 10}
+    r0 = json.loads(api.run_analysis(json.dumps(d)))["results"]
+    d["active_region"]["spectrum"] = {"mode": "shape", "peak_nm": 960, "fwhm_nm": 50}
+    r1 = json.loads(api.run_analysis(json.dumps(d)))["results"]
+    t0, t1 = r0["active_model"]["threshold"], r1["active_model"]["threshold"]
+    S = t1["spectrum"]["S"]
+    assert 0 < S < 1 and t1["g_peak"] == pytest.approx(t0["g_th"] / S)
+    assert t1["J_th"] > t0["J_th"] and t1["a"] == pytest.approx(S * t1["a_peak"])
+    cv = gain.curve({"key": "ingaas_gaas_80A"})
+    assert t1["J_th"] == pytest.approx(gain.threshold(t0["g_th"] / S, t0["n_wells"], t0["well_nm"], cv)["J_th"])

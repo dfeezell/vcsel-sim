@@ -10,7 +10,7 @@
 <meta name="description" content="Browser-based 1D transfer-matrix VCSEL design tool: layer stacks, threshold gain, standing-wave field, mirror reflectance.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="web/app.css?v=3.81">
+<link rel="stylesheet" href="web/app.css?v=3.82">
 <script src="https://cdn.jsdelivr.net/npm/plotly.js-dist-min@2.35.2/plotly.min.js"></script>
 <script src="https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js"></script>
 </head>
@@ -290,8 +290,14 @@
         <span class="spacer"></span>
         <button class="btn sm" id="ar-csv">CSV</button>
       </div>
+      <div class="plot-opts" id="ar-spec-row">
+        <label title="Off: the mode sits on the gain peak (best case). Otherwise the mode sees S × peak gain, so the wells must reach g_th / S at the peak.">Gain spectrum <select id="ar-spec-mode"><option value="off">off (mode at the gain peak)</option><option value="measured">measured (load CSV)</option><option value="shape">peak + FWHM</option></select></label>
+        <span id="ar-spec-meas"><button class="btn sm" id="ar-spec-load" title="Two columns: wavelength (nm), gain (any unit; normalized to its maximum)">Load CSV…</button><input type="file" id="ar-spec-file" accept=".csv,.txt,.dat,.tsv" hidden> <span id="ar-spec-name" class="hint"></span></span>
+        <span id="ar-spec-shape"><label>Peak <input type="number" id="ar-peak" step="any" style="width:70px"> nm</label> <label>FWHM <input type="number" id="ar-fwhm" step="any" style="width:56px"> nm</label> <label><select id="ar-shape"><option value="parabolic">parabolic</option><option value="lorentzian">Lorentzian</option></select></label></span>
+        <span id="ar-spec-t"><label title="Optional: how fast the gain peak moves with temperature (≈0.3 nm/K for GaAs-based wells); blank = no shift">Peak shift <input type="number" id="ar-dldt" step="any" style="width:56px"> nm/K</label> <label>at <input type="number" id="ar-tref" step="any" value="23" style="width:50px"> °C</label></span>
+      </div>
       <div id="ar-out"></div>
-      <div class="ar-plots"><div class="ar-p"><div id="plot-ar-gain" class="plot short"></div></div><div class="ar-p"><div id="plot-ar-li" class="plot short"></div></div></div>
+      <div class="ar-plots"><div class="ar-p"><div id="plot-ar-gain" class="plot short"></div></div><div class="ar-p"><div id="plot-ar-li" class="plot short"></div></div><div class="ar-p"><div id="plot-ar-spec" class="plot short"></div></div></div>
     </div>
 
     <div class="tab" id="tab-layers">
@@ -346,12 +352,12 @@
 </dialog>
 <div id="toast" class="toast"></div>
 
-<script src="web/about.js?v=3.81"></script>
-<script src="web/stackviz.js?v=3.81"></script>
-<script src="web/app.js?v=3.81"></script>
-<script src="web/editor.js?v=3.81"></script>
-<script src="web/sweep.js?v=3.81"></script>
-<script src="web/active.js?v=3.81"></script>
-<script src="web/retarget.js?v=3.81"></script>
+<script src="web/about.js?v=3.82"></script>
+<script src="web/stackviz.js?v=3.82"></script>
+<script src="web/app.js?v=3.82"></script>
+<script src="web/editor.js?v=3.82"></script>
+<script src="web/sweep.js?v=3.82"></script>
+<script src="web/active.js?v=3.82"></script>
+<script src="web/retarget.js?v=3.82"></script>
 </body>
 </html>

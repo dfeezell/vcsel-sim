@@ -5,7 +5,7 @@
 
 const AR = { cat: null };
 const arEl = (id) => document.getElementById(id);
-const AR_NUM = ["ar-ntr", "ar-ns", "ar-g0n", "ar-jtr", "ar-js", "ar-g0j", "ar-wellnm", "ar-a", "ar-b", "ar-c", "ar-d", "ar-bias", "ar-eps", "ar-g0"];
+const AR_NUM = ["ar-ntr", "ar-ns", "ar-g0n", "ar-jtr", "ar-js", "ar-g0j", "ar-wellnm", "ar-a", "ar-b", "ar-c", "ar-d", "ar-bias", "ar-eps", "ar-g0", "ar-peak", "ar-fwhm", "ar-dldt", "ar-tref"];
 
 function initActiveTab() {
   try { AR.cat = call("gain_catalog").curves; } catch (e) { AR.cat = []; toast(e.message, true); }
@@ -13,11 +13,13 @@ function initActiveTab() {
   for (const c of AR.cat) (groups[c.system] = groups[c.system] || []).push(c);
   arEl("ar-curve").innerHTML = Object.entries(groups).map(([g, cs]) => `<optgroup label="${esc(g)}-based">${cs.map((c) => `<option value="${c.key}">${esc(c.label)}</option>`).join("")}</optgroup>`).join("")
     + `<optgroup label="Other"><option value="custom">Custom (enter fit parameters)</option></optgroup>`;
-  const all = ["ar-on", "ar-curve", "ar-jalt", "ar-route", ...AR_NUM].map(arEl);
+  const all = ["ar-on", "ar-curve", "ar-jalt", "ar-route", "ar-spec-mode", "ar-shape", ...AR_NUM].map(arEl);
   all.forEach((el) => el.addEventListener("change", () => { arToDesign(); arSyncControls(); changed(); }));
   arEl("ar-csv").addEventListener("click", arCSV);
   arEl("ar-fit-open").addEventListener("click", () => { const f = arEl("ar-fit"); f.style.display = f.style.display === "none" ? "" : "none"; });
   arEl("ar-fit-go").addEventListener("click", arFitPoints);
+  arEl("ar-spec-load").addEventListener("click", () => arEl("ar-spec-file").click());
+  arEl("ar-spec-file").addEventListener("change", arLoadSpectrum);
   // one η_i for the whole program: this box is the Results tab's box
   arEl("ar-eta").value = $("#eta-i").value;
   arEl("ar-eta").addEventListener("change", () => { $("#eta-i").value = arEl("ar-eta").value; $("#eta-i").dispatchEvent(new Event("change")); });
@@ -36,7 +38,7 @@ function arToDesign() {
         J: num("ar-jtr") != null && num("ar-g0j") != null ? [num("ar-jtr"), num("ar-js") || 0, num("ar-g0j")] : null } }
     : { key, current: arEl("ar-jalt").value };
   S.design.active_region = { enabled: arEl("ar-on").checked, curve, route: arEl("ar-route").value,
-    abc: [num("ar-a") || 0, num("ar-b") || 0, num("ar-c") || 0],
+    abc: [num("ar-a") || 0, num("ar-b") || 0, num("ar-c") || 0], spectrum: arSpecSpec(num),
     diameter_um: num("ar-d"), bias_mA: num("ar-bias"), eps: num("ar-eps") ?? 1.5e-17, gamma0: (num("ar-g0") || 0) * 1e9 };
 }
 
@@ -55,6 +57,10 @@ function arFromDesign() {
     arEl("ar-jalt").value = c.current === "J_alt" ? "J_alt" : "J";
   }
   arEl("ar-route").value = a.route === "N" ? "N" : "J";
+  const sp = a.spectrum || {};
+  arEl("ar-spec-mode").value = sp.mode || "off"; AR.meas = sp.mode === "measured" || sp.lam ? { lam: sp.lam, g: sp.g, name: sp.name } : null;
+  set("ar-peak", sp.peak_nm); set("ar-fwhm", sp.fwhm_nm); arEl("ar-shape").value = sp.shape === "lorentzian" ? "lorentzian" : "parabolic";
+  set("ar-dldt", sp.dlam_dT); set("ar-tref", sp.T_ref ?? 23);
   const abc = a.abc || [];
   set("ar-a", abc[0] || ""); set("ar-b", abc[1] || ""); set("ar-c", abc[2] || "");
   set("ar-d", a.diameter_um); set("ar-bias", a.bias_mA);
@@ -77,6 +83,11 @@ function arSyncControls() {
   if (key !== "custom") arEl("ar-fit").style.display = "none";
   arEl("ar-jalt-l").style.display = c && c.J_alt ? "" : "none";
   arEl("ar-abc").style.display = arEl("ar-route").value === "N" ? "" : "none";
+  const sm = arEl("ar-spec-mode").value;
+  arEl("ar-spec-meas").style.display = sm === "measured" ? "" : "none";
+  arEl("ar-spec-shape").style.display = sm === "shape" ? "" : "none";
+  arEl("ar-spec-t").style.display = sm === "off" ? "none" : "";
+  arEl("ar-spec-name").textContent = AR.meas && AR.meas.lam ? `${AR.meas.name || "spectrum"}: ${AR.meas.lam.length} points, ${fmt(Math.min(...AR.meas.lam), 4)}–${fmt(Math.max(...AR.meas.lam), 4)} nm` : "no spectrum loaded";
   const off = !arEl("ar-on").checked;
   $$("#tab-active .plot-opts").forEach((r, i) => { if (i > 0) r.style.opacity = off ? 0.55 : 1; });
 }
@@ -85,16 +96,21 @@ function renderActive() {
   const out = arEl("ar-out"); if (!out) return;
   const on = !!(S.design && S.design.active_region && S.design.active_region.enabled);
   const am = S.analysis && S.analysis.results && S.analysis.results.active_model;
+  if (!on || !am || am.error) arSpecPlot(null);
   if (!on) { out.innerHTML = `<p class="note">Off. Tick <b>Use the active-region model</b> to turn the threshold gain into carrier density, current density and current with a gain curve for one quantum well (Coldren, Tables 4.4 and 4.5). Nothing on this tab changes any other result.</p>`; arPlots(null); return; }
   if (!am) { out.innerHTML = `<p class="note">Run the analysis (▶ Analyze) first.</p>`; arPlots(null); return; }
   if (am.error) { out.innerHTML = `<p class="note" style="color:#c92a2a">${esc(am.error)}</p>`; arPlots(null); return; }
   const t = am.threshold, m = am.modulation || {};
   const rows = [
     ["Threshold", null],
-    ["Threshold material gain g<sub>th</sub> (each well)", t.g_th, "cm⁻¹", "from the optical solution (Results tab)"],
+    ["Threshold material gain g<sub>th</sub> (each well)", t.g_th, "cm⁻¹", "gain the mode needs, from the optical solution (Results tab)"],
+    ...(t.spectrum && t.spectrum.mode !== "off" ? [
+      ["Mode detuning from the gain peak", t.spectrum.detuning_nm, "nm", `λ<sub>las</sub> − λ<sub>peak</sub> (peak ${fmt(t.spectrum.peak_nm, 5)} nm)`],
+      ["Spectral factor S", t.spectrum.S, "", "gain at λ<sub>las</sub> / peak gain"],
+      ["Peak gain needed g<sub>th</sub>/S", t.g_peak, "cm⁻¹", "the gain curve is evaluated here"]] : []),
     ["Wells N<sub>w</sub> × thickness", `${t.n_wells} × ${fmt(t.well_nm, 4)}`, "nm", "active layers in the stack"],
     ["Threshold carrier density N<sub>th</sub>", t.N_th, "cm⁻³", "N = (N<sub>tr</sub> + N<sub>s</sub>) e<sup>g/g<sub>0N</sub></sup> − N<sub>s</sub>"],
-    ["Differential gain a = dg/dN", t.a, "cm²", "g<sub>0N</sub> / (N<sub>th</sub> + N<sub>s</sub>)"],
+    ["Differential gain a = dg/dN", t.a, "cm²", t.spectrum && t.spectrum.mode !== "off" ? "S g<sub>0N</sub> / (N<sub>th</sub> + N<sub>s</sub>), at λ<sub>las</sub>" : "g<sub>0N</sub> / (N<sub>th</sub> + N<sub>s</sub>)"],
     ["Current density per well J<sub>w</sub>", t.J_w, "A/cm²", t.route === "N" ? "q d (AN + BN² + CN³)" : "J = (J<sub>tr</sub> + J<sub>s</sub>) e<sup>g/g<sub>0J</sub></sup> − J<sub>s</sub>"],
     ["Transparency current density J<sub>tr</sub>", t.J_tr, "A/cm²", "N<sub>w</sub> J<sub>tr</sub> per well (current reaching the wells)"],
     ["Threshold current density J<sub>th</sub>", t.J_th, "A/cm²", "N<sub>w</sub> J<sub>w</sub>; Coldren's J = η<sub>i</sub>I/A, the current that reaches the wells"],
@@ -120,10 +136,10 @@ function renderActive() {
   if (!t.I_th_mA) notes.push("Enter an aperture diameter to get I<sub>th</sub> and the modulation estimate.");
   if (t.I_th_mA && !m.f_R_GHz) notes.push("Enter a bias above I<sub>th</sub> for f<sub>R</sub> and f<sub>3dB</sub> at that current.");
   if (!t.a) notes.push("This curve has no carrier-density fit, so there is no differential gain or modulation estimate.");
-  h += `<p class="note">Curve: <b>${esc(t.label)}</b>${t.J_kind ? `; current fit: ${esc(t.J_kind)}` : ""}. ${esc(t.ref)}. η<sub>i</sub> = ${fmt(t.eta_i, 3)}. Assumes ${t.n_wells} identical, equally pumped wells, gain at the gain peak, uniform current and no heating; the modulation numbers are intrinsic upper bounds (no self-heating, transport or parasitics).</p>`;
+  h += `<p class="note">Curve: <b>${esc(t.label)}</b>${t.J_kind ? `; current fit: ${esc(t.J_kind)}` : ""}. ${esc(t.ref)}. η<sub>i</sub> = ${fmt(t.eta_i, 3)}. Assumes ${t.n_wells} identical, equally pumped wells, ${t.spectrum && t.spectrum.mode !== "off" ? "a gain spectrum of fixed shape" : "the mode at the gain peak"}, uniform current and no heating; the modulation numbers are intrinsic upper bounds (no self-heating, transport or parasitics).</p>`;
   if (notes.length) h += `<p class="note" style="color:#c92a2a">${notes.join(" ")}</p>`;
   out.innerHTML = h;
-  arPlots(am);
+  arPlots(am); arSpecPlot(am);
 }
 
 function arPlots(am) {
@@ -142,11 +158,11 @@ function arPlots(am) {
     const [Jtr, Js0, g0] = J.length === 3 ? J : [J[0], 0, J[1]];
     const Js = Js0 || 0, top = Math.max(3 * t.J_w, 4 * Jtr);
     const xs = [], ys = [];
-    const gmax = g0 * Math.log((top + Js) / (Jtr + Js)), gmin = -0.5 * Math.max(gmax, t.g_th);   // show the curve from just below transparency
+    const gmax = g0 * Math.log((top + Js) / (Jtr + Js)), gmin = -0.5 * Math.max(gmax, t.g_peak ?? t.g_th);   // show the curve from just below transparency
     for (let k = 0; k <= 300; k++) { const x = Math.max(1e-6, top * k / 300); const v = g0 * Math.log((x + Js) / (Jtr + Js)); if (Number.isFinite(v) && v >= gmin) { xs.push(x); ys.push(v); } }
     tr.push({ x: xs, y: ys, name: "g(J) per well", line: { color: "#1f5fae", width: 2 } });
   }
-  tr.push({ x: [t.J_w], y: [t.g_th], mode: "markers", name: `threshold: g<sub>th</sub> = ${fmt(t.g_th, 4)} cm⁻¹`, marker: { color: "#d9480f", size: 10 } });
+  tr.push({ x: [t.J_w], y: [t.g_peak ?? t.g_th], mode: "markers", name: t.spectrum && t.spectrum.mode !== "off" ? `threshold: g<sub>th</sub>/S = ${fmt(t.g_peak, 4)} cm⁻¹` : `threshold: g<sub>th</sub> = ${fmt(t.g_th, 4)} cm⁻¹`, marker: { color: "#d9480f", size: 10 } });
   const ax = (title) => ({ title: { text: title }, showline: true, mirror: true, linecolor: "#444", ticks: "outside", gridcolor: "#eef1f5", zeroline: false });
   Plotly.react(g, tr, { font: PLOT_FONT, margin: { l: 64, r: 20, t: 30, b: 50 }, title: { text: "Gain of one well vs current density in that well", font: { size: 13 }, x: 0.01, xanchor: "left" },
     xaxis: ax("Current density per well J<sub>w</sub> (A/cm²)"), yaxis: ax("Material gain (cm⁻¹)"),
@@ -194,4 +210,53 @@ function arFitPoints() {
   arEl("ar-fit-out").innerHTML = `${x.length} points. Three-parameter: ${kind}<sub>tr</sub> = ${fmt(Xtr, 4)}, ${kind}<sub>s</sub> = ${fmt(Xs, 4)} ${u}, g<sub>0</sub> = ${fmt(g0, 4)} cm⁻¹, rms error ${fmt(r.rms, 3)} cm⁻¹ (entered above).`
     + ` Two-parameter: ${kind}<sub>tr</sub> = ${fmt(r.two[0], 4)}, g<sub>0</sub> = ${fmt(r.two[1], 4)}, rms ${fmt(r.rms_two, 3)} cm⁻¹.`;
   arToDesign(); arSyncControls(); changed();
+}
+
+// gain-spectrum settings for the design (the measured spectrum itself is stored with the design)
+function arSpecSpec(num) {
+  const mode = arEl("ar-spec-mode").value;
+  const sp = { mode, dlam_dT: num("ar-dldt"), T_ref: num("ar-tref") ?? 23 };
+  if (mode === "shape") Object.assign(sp, { peak_nm: num("ar-peak"), fwhm_nm: num("ar-fwhm"), shape: arEl("ar-shape").value });
+  if (AR.meas && AR.meas.lam) Object.assign(sp, { lam: AR.meas.lam, g: AR.meas.g, name: AR.meas.name });
+  if (mode === "shape" && (sp.peak_nm == null || !(sp.fwhm_nm > 0))) sp.mode = "off";       // incomplete: treat as off
+  if (mode === "measured" && !(AR.meas && AR.meas.lam)) sp.mode = "off";
+  return sp;
+}
+function arLoadSpectrum(e) {
+  const f = e.target.files && e.target.files[0]; if (!f) return;
+  const rd = new FileReader();
+  rd.onload = () => {
+    let L = [], G = [];
+    for (const line of String(rd.result).split(/\r?\n/)) {
+      const v = line.trim().split(/[\s,;]+/).map(Number);
+      if (v.length >= 2 && Number.isFinite(v[0]) && Number.isFinite(v[1])) { L.push(v[0]); G.push(v[1]); }
+    }
+    if (L.length < 3) { toast("The file needs at least three rows of wavelength (nm), gain.", true); return; }
+    if (L.length > 1000) { const k = Math.ceil(L.length / 1000); L = L.filter((_, i) => i % k === 0); G = G.filter((_, i) => i % k === 0); }
+    AR.meas = { lam: L, g: G, name: f.name };
+    arEl("ar-spec-mode").value = "measured";
+    arToDesign(); arSyncControls(); changed();
+    toast(`Loaded ${L.length} points from ${f.name}.`);
+  };
+  rd.readAsText(f); e.target.value = "";
+}
+function arSpecPlot(am) {
+  const el = arEl("plot-ar-spec"), t = am && am.threshold, sp = t && t.spectrum;
+  const show = (on) => { el.parentElement.style.display = on ? "" : "none"; if (!on) Plotly.purge(el); };
+  if (!sp || sp.mode === "off") { show(false); return; }
+  show(true);
+  const cfg = S.design.active_region.spectrum, sh = sp.shift_nm || 0; let xs = [], ys = [];
+  if (sp.mode === "measured") { const gp = Math.max(...cfg.g); xs = cfg.lam.map((l) => l + sh); ys = cfg.g.map((g) => g / gp); }
+  else {
+    const w = sp.fwhm_nm, lp = sp.peak_nm;
+    for (let k = 0; k <= 200; k++) { const l = lp - 1.5 * w + 3 * w * k / 200, u = 2 * (l - lp) / w; xs.push(l); ys.push(sp.shape === "lorentzian" ? 1 / (1 + u * u) : 1 - 0.5 * u * u); }
+  }
+  const lam = S.analysis.results.wavelength;
+  const ax = (title) => ({ title: { text: title }, showline: true, mirror: true, linecolor: "#444", ticks: "outside", gridcolor: "#eef1f5", zeroline: true, zerolinecolor: "#ced4da" });
+  Plotly.react(el, [{ x: xs, y: ys, name: sp.mode === "measured" ? "measured, normalized" : `${sp.shape} model`, line: { color: "#1f5fae", width: 2 } },
+    { x: [lam], y: [sp.S], mode: "markers", name: `mode: S = ${fmt(sp.S, 4)}`, marker: { color: "#d9480f", size: 10 } }],
+    { font: PLOT_FONT, margin: { l: 64, r: 20, t: 30, b: 50 }, title: { text: `Gain spectrum (peak ${fmt(sp.peak_nm, 5)} nm${sh ? `, shifted ${fmt(sh, 3)} nm for T` : ""})`, font: { size: 13 }, x: 0.01, xanchor: "left" },
+      xaxis: ax("Wavelength (nm)"), yaxis: { ...ax("Gain / peak gain"), range: [Math.max(-1, Math.min(...ys, 0) - 0.05), 1.08] },
+      shapes: [{ type: "line", x0: lam, x1: lam, yref: "paper", y0: 0, y1: 1, line: { color: "#d9480f", dash: "dot", width: 1 } }],
+      legend: { x: 0.99, xanchor: "right", y: 0.03, yanchor: "bottom", bgcolor: "rgba(255,255,255,0.85)" } }, PLOT_CONFIG);
 }

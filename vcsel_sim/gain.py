@@ -229,10 +229,57 @@ def modulation(th, gamma, tau_p_ps, g_th, I_mA, eps=1.5e-17, gamma0=0.0):
     return out
 
 
+def spectral_factor(sp, lam, temperature=None):
+    """Gain at wavelength lam relative to the gain peak, S = g(lam)/g_peak, from structure.active_region["spectrum"]:
+      {"mode": "off"}                                         S = 1 (mode on the gain peak)
+      {"mode": "shape", "peak_nm", "fwhm_nm", "shape": "parabolic"|"lorentzian"}
+      {"mode": "measured", "lam": [...], "g": [...]}          a measured spectrum, normalized to its maximum
+    plus optional "dlam_dT" (nm/K) and "T_ref" (deg C): the spectrum shifts by dlam_dT (T - T_ref).
+    The spectral shape is taken as fixed (independent of carrier density). Returns (S, info dict)."""
+    import numpy as np
+    sp = sp or {}
+    mode = sp.get("mode", "off")
+    if mode in ("off", None, ""):
+        return 1.0, {"mode": "off"}
+    shift = 0.0
+    if sp.get("dlam_dT") not in (None, "") and temperature is not None:
+        shift = float(sp["dlam_dT"]) * (float(temperature) - float(sp.get("T_ref", 23.0) or 23.0))
+    if mode == "shape":
+        lp, w = float(sp["peak_nm"]) + shift, float(sp["fwhm_nm"])
+        if w <= 0:
+            raise ValueError("The gain-spectrum FWHM must be positive.")
+        u = 2 * (lam - lp) / w                                  # u = +-1 at half maximum
+        S = 1 / (1 + u * u) if sp.get("shape") == "lorentzian" else 1 - 0.5 * u * u
+        info = {"mode": mode, "peak_nm": lp, "fwhm_nm": w, "shape": sp.get("shape", "parabolic")}
+    elif mode == "measured":
+        L, G = np.asarray(sp["lam"], float) + shift, np.asarray(sp["g"], float)
+        if len(L) < 3:
+            raise ValueError("The measured gain spectrum needs at least three points.")
+        o = np.argsort(L); L, G = L[o], G[o]
+        k = int(np.argmax(G)); gp = G[k]
+        if gp <= 0:
+            raise ValueError("The measured gain spectrum has no positive gain.")
+        if not L[0] <= lam <= L[-1]:
+            raise ValueError(f"The lasing wavelength {lam:.2f} nm is outside the measured gain spectrum "
+                             f"({L[0]:.1f}-{L[-1]:.1f} nm).")
+        S = float(np.interp(lam, L, G)) / gp
+        info = {"mode": mode, "peak_nm": float(L[k]), "g_peak_measured": float(gp), "lam_min": float(L[0]), "lam_max": float(L[-1])}
+    else:
+        raise ValueError(f"Unknown gain-spectrum mode {mode!r}.")
+    info.update({"S": float(S), "detuning_nm": float(lam - info["peak_nm"]), "shift_nm": shift})
+    if S <= 0:
+        raise ValueError(f"The lasing mode ({lam:.2f} nm) is {lam - info['peak_nm']:+.1f} nm from the gain peak, "
+                         "where this gain spectrum gives no gain.")
+    return float(S), info
+
+
 def report(structure, analysis):
     """Active-region results for a finished analysis, from structure.active_region:
-    {"enabled": bool, "curve": {...curve spec...}, "route": "J"|"N", "abc": [A, B, C], "eta_i": 0.8,
-     "diameter_um": 6, "bias_mA": 5, "eps": 1.5e-17, "gamma0": 0}"""
+    {"enabled": bool, "curve": {...curve spec...}, "route": "J"|"N", "abc": [A, B, C], "diameter_um": 6,
+     "bias_mA": 5, "eps": 1.5e-17, "gamma0": 0, "spectrum": {...see spectral_factor...}}
+    eta_i is the analysis's internal efficiency (one value for the whole program).
+    With a gain spectrum, the mode sees S g_peak, so the well's peak gain must reach g_th / S, and the
+    differential gain at the mode is S dg_peak/dN."""
     ar = structure.active_region or {}
     acts = [f for f in structure.flatten() if f.layer.is_active]
     if not acts:
@@ -244,8 +291,15 @@ def report(structure, analysis):
     D = ar.get("diameter_um")
     D = float(D) if D not in (None, "") else None
     abc = ar.get("abc") or [0.0, 0.0, 0.0]
-    th = threshold(analysis.threshold_gain, len(acts), well, cv, eta_i=eta, diameter_um=D,
+    S, spec = spectral_factor(ar.get("spectrum"), analysis.wavelength, structure.temperature)
+    th = threshold(analysis.threshold_gain / S, len(acts), well, cv, eta_i=eta, diameter_um=D,
                    route=ar.get("route", "J"), abc=tuple(float(v) for v in abc))
+    th["g_th"] = analysis.threshold_gain                    # gain the mode needs (from the optical solution)
+    th["g_peak"] = analysis.threshold_gain / S              # peak gain each well must reach
+    th["spectrum"] = spec
+    if "a" in th:
+        th["a_peak"] = th["a"]
+        th["a"] = S * th["a_peak"]                          # differential gain at the lasing wavelength
     if max(d) - min(d) > 0.05 * well:
         th["warnings"].append(f"The active layers differ in thickness ({min(d):.3g} to {max(d):.3g} nm); the mean is used.")
     th["slope_W_per_A"] = None
