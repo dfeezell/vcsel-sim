@@ -14,6 +14,7 @@
   "index_mode": "model",
   "n_real": 3.5,
   "n_imag": 0,
+  "real_index_only": false,
   "absorption": 0,
   "layer_type": "other",
   "doping": 0,
@@ -23,6 +24,7 @@
   "apertured": false,
   "marked": false,
   "color": null,
+  "grade": null,
   "kind": "layer"
  },
  "substrate": {
@@ -35,6 +37,7 @@
   "index_mode": "model",
   "n_real": 3.5,
   "n_imag": 0,
+  "real_index_only": false,
   "absorption": 1,
   "layer_type": "n-type",
   "doping": 100000000000000000,
@@ -44,6 +47,7 @@
   "apertured": false,
   "marked": false,
   "color": null,
+  "grade": null,
   "kind": "layer"
  },
  "stack": [
@@ -65,6 +69,7 @@
      "index_mode": "model",
      "n_real": 3.5,
      "n_imag": 0,
+     "real_index_only": false,
      "absorption": 0,
      "layer_type": "undoped",
      "doping": 0,
@@ -74,6 +79,7 @@
      "apertured": false,
      "marked": false,
      "color": null,
+     "grade": null,
      "kind": "layer"
     },
     {
@@ -86,6 +92,7 @@
      "index_mode": "model",
      "n_real": 3.5,
      "n_imag": 0,
+     "real_index_only": false,
      "absorption": 0,
      "layer_type": "undoped",
      "doping": 0,
@@ -95,6 +102,7 @@
      "apertured": false,
      "marked": false,
      "color": null,
+     "grade": null,
      "kind": "layer"
     }
    ]
@@ -109,6 +117,7 @@
    "index_mode": "model",
    "n_real": 3.5,
    "n_imag": 0,
+   "real_index_only": false,
    "absorption": 0,
    "layer_type": "undoped",
    "doping": 0,
@@ -118,6 +127,7 @@
    "apertured": false,
    "marked": false,
    "color": null,
+   "grade": null,
    "kind": "layer"
   },
   {
@@ -130,6 +140,7 @@
    "index_mode": "model",
    "n_real": 2.036,
    "n_imag": 0,
+   "real_index_only": false,
    "absorption": 500,
    "layer_type": "dielectric",
    "doping": 0,
@@ -139,6 +150,7 @@
    "apertured": false,
    "marked": false,
    "color": null,
+   "grade": null,
    "kind": "layer"
   },
   {
@@ -151,6 +163,7 @@
    "index_mode": "model",
    "n_real": 3.5,
    "n_imag": 0,
+   "real_index_only": false,
    "absorption": 0,
    "layer_type": "p-type",
    "doping": 10000000000000000000,
@@ -160,6 +173,7 @@
    "apertured": false,
    "marked": false,
    "color": null,
+   "grade": null,
    "kind": "layer"
   },
   {
@@ -167,11 +181,12 @@
    "material": "GaN_Miyoshi",
    "x": 0,
    "y": 0,
-   "thickness": 0.04645221379297359,
+   "thickness": 0.03360648466709567,
    "thickness_unit": "waves",
    "index_mode": "model",
    "n_real": 3.5,
    "n_imag": 0,
+   "real_index_only": false,
    "absorption": 0,
    "layer_type": "p-type",
    "doping": 10000000000000000000,
@@ -181,6 +196,7 @@
    "apertured": false,
    "marked": true,
    "color": null,
+   "grade": null,
    "kind": "layer"
   },
   {
@@ -193,6 +209,7 @@
    "index_mode": "model",
    "n_real": 3.5,
    "n_imag": 0,
+   "real_index_only": false,
    "absorption": 0,
    "layer_type": "p-type",
    "doping": 10000000000000000000,
@@ -202,6 +219,7 @@
    "apertured": false,
    "marked": false,
    "color": null,
+   "grade": null,
    "kind": "layer"
   },
   {
@@ -214,6 +232,7 @@
    "index_mode": "model",
    "n_real": 3.5,
    "n_imag": 0,
+   "real_index_only": false,
    "absorption": 0,
    "layer_type": "undoped",
    "doping": 0,
@@ -223,6 +242,7 @@
    "apertured": false,
    "marked": false,
    "color": null,
+   "grade": null,
    "kind": "layer"
   },
   {
@@ -234,15 +254,16 @@
    "color": null,
    "children": [
     {
-     "name": "InGaN QW",
+     "name": "In0.18Ga0.82N QW",
      "material": "InGaN",
-     "x": 0.1,
+     "x": 0.18,
      "y": 0,
      "thickness": 3,
      "thickness_unit": "nm",
      "index_mode": "model",
      "n_real": 3.5,
      "n_imag": 0,
+     "real_index_only": true,
      "absorption": 0,
      "layer_type": "active",
      "doping": 0,
@@ -252,6 +273,7 @@
      "apertured": false,
      "marked": false,
      "color": null,
+     "grade": null,
      "kind": "layer"
     },
     {
@@ -264,6 +286,7 @@
      "index_mode": "model",
      "n_real": 3.5,
      "n_imag": 0,
+     "real_index_only": false,
      "absorption": 0,
      "layer_type": "undoped",
      "doping": 0,
@@ -273,6 +296,7 @@
      "apertured": false,
      "marked": false,
      "color": null,
+     "grade": null,
      "kind": "layer"
     }
    ]
@@ -282,11 +306,12 @@
    "material": "GaN_Miyoshi",
    "x": 0,
    "y": 0,
-   "thickness": 0.18181356402403168,
+   "thickness": 0.1699178622068219,
    "thickness_unit": "waves",
    "index_mode": "model",
    "n_real": 3.5,
    "n_imag": 0,
+   "real_index_only": false,
    "absorption": 0,
    "layer_type": "undoped",
    "doping": 0,
@@ -296,6 +321,7 @@
    "apertured": false,
    "marked": true,
    "color": null,
+   "grade": null,
    "kind": "layer"
   },
   {
@@ -308,6 +334,7 @@
    "index_mode": "model",
    "n_real": 3.5,
    "n_imag": 0,
+   "real_index_only": false,
    "absorption": 0,
    "layer_type": "undoped",
    "doping": 0,
@@ -317,6 +344,7 @@
    "apertured": false,
    "marked": false,
    "color": null,
+   "grade": null,
    "kind": "layer"
   },
   {
@@ -337,6 +365,7 @@
      "index_mode": "model",
      "n_real": 3.5,
      "n_imag": 0,
+     "real_index_only": false,
      "absorption": 0,
      "layer_type": "undoped",
      "doping": 0,
@@ -346,6 +375,7 @@
      "apertured": false,
      "marked": false,
      "color": null,
+     "grade": null,
      "kind": "layer"
     },
     {
@@ -358,6 +388,7 @@
      "index_mode": "model",
      "n_real": 3.5,
      "n_imag": 0,
+     "real_index_only": false,
      "absorption": 0,
      "layer_type": "undoped",
      "doping": 0,
@@ -367,10 +398,11 @@
      "apertured": false,
      "marked": false,
      "color": null,
+     "grade": null,
      "kind": "layer"
     }
    ]
   }
  ],
- "notes": "450 nm InGaN/GaN VCSEL: 40-pair Al0.836In0.164N/GaN bottom DBR, five 3 nm In0.10Ga0.90N wells centered on a standing-wave peak, 30 nm ITO current-spreading layer centered on a standing-wave null, 11-pair Ta2O5/SiO2 top DBR. A 36.19 nm Ta2O5 phase layer between the DBR and the ITO puts the null at the ITO center; the first p-GaN layer (0.40735 waves) keeps the cavity resonant at 450 nm. GaN and AlInN indices from Meijo ellipsometry (M. Miyoshi et al., Appl. Phys. Express 11, 051001 (2018); Al0.836In0.164N, 9% index contrast). ITO absorption 500 cm^-1 (measured at 410 nm, Feezell et al., APL 90, 181128 (2007))."
+ "notes": "450 nm InGaN/GaN VCSEL: 40-pair Al0.836In0.164N/GaN bottom DBR, five 3 nm In0.18Ga0.82N wells centered on a standing-wave peak (bulk gap 454 nm in this model, a typical composition for 450 nm emission from 3 nm wells; real index only, k = 0, because the model's above-gap k would otherwise count as loss on top of the gain), 30 nm ITO current-spreading layer centered on a standing-wave null, 11-pair Ta2O5/SiO2 top DBR. A 36.19 nm Ta2O5 phase layer between the DBR and the ITO puts the null at the ITO center; the first p-GaN layer (0.40735 waves) sets the ITO-to-well spacing. After the wells were changed from In0.10 to In0.18 (Dec. 2026), the thin p-GaN above the EBL (now 0.0336 waves) and the n-GaN below the wells (now 0.1699 waves) were re-solved to keep the wells on the peak and the cavity at 450 nm; the ITO stays on the null. GaN and AlInN indices from Meijo ellipsometry (M. Miyoshi et al., Appl. Phys. Express 11, 051001 (2018); Al0.836In0.164N, 9% index contrast). ITO absorption 500 cm^-1 (measured at 410 nm, Feezell et al., APL 90, 181128 (2007))."
 }
