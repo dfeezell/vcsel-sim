@@ -479,7 +479,7 @@ def test_inp_1550_sb_template():
 def test_inp_1310_sb_dissertation_template():
     r = json.loads(api.run_analysis((EX / "inp_1310nm_sb_dbr_ucsb.vcsel.json").read_text()))["results"]
     assert abs(r["wavelength"] - 1310) < 0.2          # re-tuned from the as-grown 1305 nm (measured 1304 nm)
-    assert r["enhancement"] > 1.8 and r["ext_eff_bottom"] > 0.9
+    assert r["enhancement"] > 1.8 and r["ext_eff_bottom"] > 0.9 * 0.8      # eta_i = 0.8 (default)
 
 
 def _centered(d, R, kind, pred, win=60):

@@ -52,7 +52,7 @@
   <div class="t2">User manual: operation and physics</div>
   <div class="t3">
     One-dimensional transfer-matrix design tool for vertical-cavity surface-emitting lasers<br>
-    Phase 1 (1D) &nbsp;·&nbsp; simulator version 3.79 &nbsp;·&nbsp; manual revision {{DATE}}<br>
+    Phase 1 (1D) &nbsp;·&nbsp; simulator version 3.80 &nbsp;·&nbsp; manual revision {{DATE}}<br>
     Simulator: <span class="mono">https://dfeezell.github.io/vcsel-sim/</span><br>
     Source: <span class="mono">https://github.com/dfeezell/vcsel-sim</span>
   </div>
@@ -80,9 +80,10 @@
         <li>11. Mirror reflectance, stopband and graded interfaces</li>
         <li>12. Material models</li>
         <li>13. Absorption from doping</li>
-        <li>14. Validation against Vertical and analytical checks</li>
-        <li>15. Assumptions and limitations</li>
-        <li>16. References</li>
+        <li>14. Gain curves, threshold current and modulation (optional)</li>
+        <li>15. Validation against Vertical and analytical checks</li>
+        <li>16. Assumptions and limitations</li>
+        <li>17. References</li>
       </ol></li>
   </ol>
   <p class="tip">This is a draft for Phase 1 (one-dimensional analysis). Lateral effects (oxide apertures, diffraction loss, transverse modes) are planned for Phase 2 and will be added to both parts of this manual.</p>
@@ -235,15 +236,20 @@
 <h2>4.5 Results</h2>
 <figure><img src="img/results.png"><div class="caption">Figure 8. Results tab.</div></figure>
 <p>The full results table, grouped as: operating point (λ<sub>las</sub>, g<sub>th</sub>, Γg<sub>th</sub>, photon energy, photon lifetime); round-trip budget; losses per unit length (α<sub>i</sub>, α<sub>m</sub> and their top/bottom parts, their sum α<sub>i</sub> + α<sub>m</sub>, effective R); confinement (active thickness, Γ<sub>enh</sub>, Γ, effective length, cavity length and cavity optical thickness); mirrors at λ<sub>las</sub> (periods, reflectance from the cavity and the computed penetration depth of each DBR, and the effective length they give); efficiency; standing-wave field values; internal loss by region; the transfer matrix at λ<sub>las</sub>; and, at the bottom, a collapsed <i>hand-calculation cross-check</i> section with the course-notes penetration-depth model. Definitions are in Part II.</p>
-<p>Options: <b>Round trip → per length</b> chooses the exact (default) or linear (as Vertical) conversion from round-trip fractions to per-length losses (Section 9.3). <b>Γ weighting</b> sets how the confinement factor weights the stored energy: <i>Dispersive: n × group index</i> (default) uses n n<sub>g</sub>|E|², consistent with the photon lifetime and the rate equations (the quantum wells count as non-dispersive, Section 9.2); <i>Non-dispersive: n²</i> uses n²|E|², the common textbook form and Vertical's. It changes Γ, the energy length L<sub>E</sub> and the per-length α<sub>i</sub> and α<sub>m</sub> (typically by 5–20%, more near a band edge), but not g<sub>th</sub>, λ<sub>las</sub>, the efficiencies or the mirror reflectances (Section 9.2). <b>Show Vertical-convention column</b> adds Vertical's numerical rules for cross-checking old results (Section 14). <b>Internal efficiency η<sub>i</sub></b> enters the efficiency results.</p>
-<h2>4.6 Layer Table</h2>
+<p>Options: <b>Round trip → per length</b> chooses the exact (default) or linear (as Vertical) conversion from round-trip fractions to per-length losses (Section 9.3). <b>Γ weighting</b> sets how the confinement factor weights the stored energy: <i>Dispersive: n × group index</i> (default) uses n n<sub>g</sub>|E|², consistent with the photon lifetime and the rate equations (the quantum wells count as non-dispersive, Section 9.2); <i>Non-dispersive: n²</i> uses n²|E|², the common textbook form and Vertical's. It changes Γ, the energy length L<sub>E</sub> and the per-length α<sub>i</sub> and α<sub>m</sub> (typically by 5–20%, more near a band edge), but not g<sub>th</sub>, λ<sub>las</sub>, the efficiencies or the mirror reflectances (Section 9.2). <b>Show Vertical-convention column</b> adds Vertical's numerical rules for cross-checking old results (Section 15). <b>Internal efficiency η<sub>i</sub></b> (default 0.8, Coldren Table 5.1) enters the efficiency results and the Gain &amp; Current tab.</p>
+<h2>4.6 Gain &amp; Current</h2>
+<p>Optional, and off until <b>Use the active-region model</b> is ticked. With it off nothing on this tab affects any other result. With it on, the threshold material gain g<sub>th</sub> from the optical solution is turned into threshold carrier density, current density and current with a gain curve for one quantum well, and the same curve gives first-order modulation speed (Section 14).</p>
+<p><b>Gain curve.</b> Pick a well from the built-in list (Coldren Tables 4.4 and 4.5: GaAs, InGaAs/GaAs, InGaAs/InP and InGaN wells, each with its reference) or <i>Custom</i> to enter your own fit parameters: N<sub>tr</sub>, N<sub>s</sub>, g<sub>0N</sub> for gain versus carrier density and J<sub>tr</sub>, J<sub>s</sub>, g<sub>0J</sub> for gain versus current density, plus the well thickness the fit belongs to. Leave N<sub>s</sub> or J<sub>s</sub> blank for a two-parameter fit; leave a whole set blank if it is unknown. For the GaAs-based wells, <b>Current fit</b> chooses between the book's fit that includes barrier and Auger recombination (default) and radiative current only. <b>Route</b>: <i>from g(J) fit</i> takes the current straight from the current-density fit; <i>from g(N) fit + A, B, C</i> takes the carrier density from the carrier-density fit and computes J = q N<sub>w</sub> d (AN + BN² + CN³) with recombination coefficients you enter. Current densities follow Coldren's J = η<sub>i</sub>I/A (the current that reaches the wells), so I<sub>th</sub> = J<sub>th</sub>A/η<sub>i</sub>.</p>
+<p><b>Device.</b> Injection efficiency η<sub>i</sub> (default 0.8, as in Coldren Table 5.1; it is the same η<sub>i</sub> as on the Results tab, so changing it in either place changes both), aperture diameter D (area πD²/4, current assumed uniform), a bias current for the modulation estimate, the gain-compression factor ε (default 1.5 × 10⁻¹⁷ cm³) and the damping offset γ<sub>0</sub> (0 neglects it). The number of wells and their thickness come from the stack (the layers whose type is active). These settings are saved with the design.</p>
+<p><b>Results.</b> N<sub>th</sub>, differential gain a = dg/dN, current density per well, transparency and threshold current density, I<sub>th</sub>, slope efficiency, and the D-factor, K-factor, f<sub>R</sub>, damping, f<sub>3dB</sub> at the bias and the damping-limited f<sub>3dB,max</sub>. Two plots show the gain curve with the threshold point on it (so the conversion can be checked by eye) and the ideal L-I with f<sub>R</sub> and f<sub>3dB</sub> versus current. Warnings appear when the design's wells differ in thickness from the curve's well, or when a curve is TM gain, which a VCSEL's normal-incidence mode cannot use. <b>CSV</b> exports every number and the curves.</p>
+<h2>4.7 Layer Table</h2>
 <p>Every layer with repeats expanded, top to bottom: material, composition (x, and y when a quaternary is used), type, thickness, depth, n, k, α, optical thickness n·d/λ, band gap and doping, at λ<sub>design</sub>. Exportable as CSV.</p>
-<h2>4.7 Materials</h2>
+<h2>4.8 Materials</h2>
 <figure><img src="img/materials.png"><div class="caption">Figure 9. Materials tab: Al<sub>x</sub>Ga<sub>1−x</sub>As index and extinction coefficient, with n, k at a typed wavelength.</div></figure>
 <p>Plots n and k of any material versus wavelength for a chosen composition, marks the band gap, and gives n, k and α = 4πk/λ at a wavelength typed in the <i>n, k at λ</i> box. The table below the plot gives the selected material's model, its references and notes; Section 12 lists all materials.</p>
-<h2>4.8 Help &amp; Theory</h2>
+<h2>4.9 Help &amp; Theory</h2>
 <p>A short summary of operation and method inside the program, with the version number at the top. This manual is the full reference.</p>
-<h2>4.9 Design Notes</h2>
+<h2>4.10 Design Notes</h2>
 <p>Free text saved with the design. For a template it gives the source publication, the published structure, and every value that was chosen or changed (for example spacer thicknesses re-solved so the wells sit on a peak, or an index fixed to match a measured mirror). Edit it to record your own changes; it is stored in the <code>.vcsel.json</code> file. A message after loading a template points to this tab.</p>
 
 <h1>5. Files, templates and export</h1>
@@ -372,7 +378,7 @@ a = analyze(s); print(a.threshold_gain, a.wavelength)</p>
   <li><b>Threshold search.</b> For each trial g the QNM is found again. λ″(g) is nearly linear in g, so a secant search, switched to bisection once the root is bracketed, brings λ″/λ′ below 10⁻¹³ in a few steps. If the mode cannot be followed, a two-dimensional Newton iteration on A<sub>0</sub>(λ, g) = 0 is the fallback. A point that does not converge shows no results; a negative g<sub>th</sub> (net gain without pumping) is flagged.</li>
   <li><b>Field.</b> At (λ<sub>las</sub>, g<sub>th</sub>) the field is propagated from the substrate up to the reference plane and from the exit medium down to it, each in its stable direction, and the upper part is scaled to match E at the plane. It is normalized to unit outgoing amplitude in the substrate (the other normalizations change only the plot). This keeps the field accurate for any mirror (tested to 200 GaAs/AlGaAs pairs).</li>
   <li><b>Budget.</b> The layer integrals (Section 7.3) give the round-trip fractions, Γ<sub>enh</sub>, Γ, L<sub>E</sub>, α<sub>i</sub>, α<sub>m</sub>, the efficiencies and the photon lifetime (Section 9).</li>
-  <li><b>Mirror and cavity reports.</b> The passive reflectance of each DBR group from the cavity, its phase penetration depth and the hand-calculation model (Sections 10 and 11), and the Vertical-convention column (Section 14).</li>
+  <li><b>Mirror and cavity reports.</b> The passive reflectance of each DBR group from the cavity, its phase penetration depth and the hand-calculation model (Sections 10 and 11), and the Vertical-convention column (Section 15).</li>
 </ol>
 <p>Reflectance spectra (Section 11) use the same transfer matrices for the passive structure (g = 0) at each wavelength.</p>
 
@@ -454,7 +460,23 @@ For mirrors with R above about 99% the difference is below 0.5% (below 0.1% for 
 </table>
 <div class="note">Limitations: cross-sections are room-temperature values; band-tail (near-edge) absorption of heavily doped layers is not included (in GaN this matters below about 420 nm); the AlGaInP values and the extrapolation of the n-InP data from 10 µm to the near infrared are estimates.</div>
 
-<h1>14. Validation against Vertical and analytical checks</h1>
+<h1>14. Gain curves, threshold current and modulation (optional)</h1>
+<p>This chapter describes the optional Gain &amp; Current tab. It is a post-processing step: it uses g<sub>th</sub>, Γ and τ<sub>p</sub> from the optical solution and changes nothing in it.</p>
+<h2>14.1 Gain curves</h2>
+<p>A gain curve gives the peak material gain of one quantum well as a function of its carrier density N or of the current density J<sub>w</sub> that recombines in it, in the logarithmic fits of Coldren Section 4.6:</p>
+<span class="eq">g = g<sub>0N</sub> ln[(N + N<sub>s</sub>)/(N<sub>tr</sub> + N<sub>s</sub>)],&nbsp;&nbsp; g = g<sub>0J</sub> ln[(J<sub>w</sub> + J<sub>s</sub>)/(J<sub>tr</sub> + J<sub>s</sub>)]</span>
+<p>and their inverses N = (N<sub>tr</sub> + N<sub>s</sub>) e<sup>g/g<sub>0N</sub></sup> − N<sub>s</sub>, J<sub>w</sub> = (J<sub>tr</sub> + J<sub>s</sub>) e<sup>g/g<sub>0J</sub></sup> − J<sub>s</sub>. The three-parameter fit is used where the book gives one, otherwise the two-parameter fit (N<sub>s</sub> = 0 or J<sub>s</sub> = 0). The differential gain is a = dg/dN = g<sub>0N</sub>/(N + N<sub>s</sub>). The gains are actual material gains of the well (not Coldren's “adjusted” gains), so they compare directly with g<sub>th</sub>, which is also the material gain of the active layers.</p>
+<h2>14.2 Threshold current</h2>
+<p>The solver assumes all N<sub>w</sub> wells have the same gain, so each needs g<sub>th</sub>. With identical, equally pumped wells each carries J<sub>w</sub>(g<sub>th</sub>), and the current density at the terminals is</p>
+<span class="eq">J<sub>th</sub> = N<sub>w</sub> J<sub>w</sub>(g<sub>th</sub>),&nbsp;&nbsp;&nbsp; I<sub>th</sub> = J<sub>th</sub> A / η<sub>i</sub>,&nbsp;&nbsp;&nbsp; A = πD²/4</span>
+<p>Here J follows Coldren's convention J = η<sub>i</sub>I/A: it counts only the current that reaches the active region, so converting between current and current density needs η<sub>i</sub>. The tab also lists the terminal current density I<sub>th</sub>/A = J<sub>th</sub>/η<sub>i</sub>. The transparency current grows as N<sub>w</sub>J<sub>tr</sub> and the gain per unit total current falls as 1/N<sub>w</sub>. The alternative route takes N<sub>th</sub> from the carrier-density fit and J<sub>w</sub> = q d (AN + BN² + CN³) with the A, B, C entered; Coldren Eq. (4.108) relates the two fits. The slope efficiency is η<sub>i</sub> × (output transmission / round-trip gain) × hν/q, the same expression as the Results tab with this η<sub>i</sub>.</p>
+<h2>14.3 Modulation (first order)</h2>
+<p>Above threshold the photon density is N<sub>p</sub> = η<sub>i</sub>(I − I<sub>th</sub>)/(q v<sub>g</sub> g<sub>th</sub> V) with V = N<sub>w</sub> d πD²/4 the active volume. With gain compression a = a<sub>0</sub>/(1 + εN<sub>p</sub>), Coldren Eqs. (5.51)–(5.53) and Fig. 5.4 give</p>
+<span class="eq">ω<sub>R</sub>² = v<sub>g</sub> a N<sub>p</sub>/τ<sub>p</sub>,&nbsp;&nbsp; γ = K f<sub>R</sub>² + γ<sub>0</sub>,&nbsp;&nbsp; K = 4π²(τ<sub>p</sub> + ε/v<sub>g</sub>a<sub>0</sub>),&nbsp;&nbsp; ω<sub>P</sub>² = ω<sub>R</sub>²[1 − ½(γ/ω<sub>R</sub>)²],&nbsp;&nbsp; ω<sub>3dB</sub>² = ω<sub>P</sub>² + √(ω<sub>P</sub>⁴ + ω<sub>R</sub>⁴)</span>
+<p>The D-factor is f<sub>R</sub>/√(I − I<sub>th</sub>) = (1/2π)√(η<sub>i</sub>Γv<sub>g</sub>a/qV) without compression, and the damping limit is f<sub>3dB,max</sub> = 2√2π/K. The group velocity is taken as v<sub>g</sub> = 1/(Γ g<sub>th</sub> τ<sub>p</sub>), which makes the rate equations consistent with the solver's own photon lifetime.</p>
+<h2>14.4 Checks and limitations</h2>
+<p>The engine reproduces Coldren's worked VCSEL example (Table 5.1: three 80 Å InGaAs wells, 10 × 10 μm, g<sub>th</sub> = 1665 cm⁻¹: N<sub>th</sub> = 3.93 × 10¹⁸ cm⁻³, J<sub>th</sub> = 575 A/cm² (719 A/cm² at the terminals), I<sub>th</sub> = 0.719 mA, a = 5.10 × 10⁻¹⁶ cm², and at 2.32 mA N<sub>p</sub> = 2.80 × 10¹⁴ cm⁻³, f<sub>R</sub> = 3.42 GHz, K = 0.250 ns) and Example 4.8 (Auger current with the N route); both are automated tests. Limitations: gain at the gain peak (no gain–mode detuning yet); identical, equally pumped wells; uniform current over the aperture and a transverse confinement factor of 1 (Phase 1); no heating, leakage beyond η<sub>i</sub>, carrier transport or parasitics, so the L-I is a straight line and the modulation numbers are intrinsic upper bounds; the built-in curves are for the wells and temperature they were fitted for (300 K), so a different well width, composition or temperature needs its own curve.</p>
+<h1>15. Validation against Vertical and analytical checks</h1>
 <p>For the ECE 577 final-project structure imported directly from its <code>.vrt</code> file, the simulator gives the same threshold gain and lasing wavelength as Vertical (2111.42 cm⁻¹ at 980.000 nm, with the file's stored top medium) and the transfer matrix agrees to 5–6 digits. The 980 nm template written with <i>Save for old Vertical</i> and run in Vertical gives g<sub>th</sub> = 444.143 cm⁻¹, identical to this program. GaN structures (405 nm, 369 nm and a tunnel-junction InGaN design) agree to 0.2–0.5% in g<sub>th</sub>.</p>
 <p>Vertical evaluates some quantities with simple numerical rules, which the <i>Vertical convention</i> column reproduces (to about 0.1%):</p>
 <ul>
@@ -463,10 +485,10 @@ For mirrors with R above about 99% the difference is below 0.5% (below 0.1% for 
   <li>it splits the transmission between top and bottom in proportion to |E|² at the boundaries, which ignores the different indices of the exit medium and substrate.</li>
 </ul>
 <p>The main <i>Value</i> column is the exact energy balance and should be used for new designs.</p>
-<h2>14.1 Analytical checks</h2>
+<h2>15.1 Analytical checks</h2>
 <p>Independently of Vertical, the engine is checked against exact closed-form results on every test run (<code>tests/test_benchmarks.py</code>), and <code>python -m vcsel_sim.verify</code> runs a stand-alone set of transfer-matrix checks and prints a pass/fail table. They cover: R + T = 1 for lossless stacks (to about 10⁻¹⁴), the Airy formula for lossless and absorbing etalons, the quarter-wave DBR reflectance ((1 − (n<sub>H</sub>/n<sub>L</sub>)<sup>2N</sup>n<sub>s</sub>/n<sub>0</sub>)/(1 + …))<sup>2</sup> and the stopband width, the zero-reflectance resonance of a symmetric λ or λ/2 cavity exactly at λ<sub>B</sub> with the |E|² antinode on the well, the exact threshold of a uniform gain slab, the photon lifetime n/(c g<sub>th</sub>), the energy balance, and the standing-wave enhancement 1 ± sin(kd)/(kd). All agree to between 10⁻¹⁶ and 10⁻⁹.</p>
 
-<h1>15. Assumptions and limitations</h1>
+<h1>16. Assumptions and limitations</h1>
 <ul>
   <li><b>One-dimensional, normal incidence, plane waves.</b> No lateral confinement, diffraction, scattering or transverse modes (planned for Phase 2). Layers are flat, homogeneous and isotropic (nitrides use the ordinary index).</li>
   <li><b>Cold-cavity optics with a uniform gain.</b> The same material gain is applied to all active layers; there is no gain spectrum, carrier transport, spatial hole burning, or self-heating. Threshold <i>current</i> is not computed (it needs a gain–current model; user-defined gain curves are a planned option).</li>
@@ -482,9 +504,9 @@ For mirrors with R above about 99% the difference is below 0.5% (below 0.1% for 
   <li><b>Index models near a band edge.</b> The dispersion models have undamped band edges, so within a few tens of meV of a passive layer's gap its group index (used for Γ and τ<sub>p</sub>) can be overstated; real material has a broadened edge. Examples: the Al<sub>0.12</sub>GaAs layers of the 795 nm template (n<sub>g</sub>/n = 1.87) and GaN at 380 nm with the AlGaN model at x = 0 (1.81, against 1.39 with Barker's GaN, which the 380 nm template therefore uses).</li>
 </ul>
 
-<h1>16. References</h1>
+<h1>17. References</h1>
 <ol class="refs">
-  <li>L. A. Coldren, S. W. Corzine and M. L. Mašanović, <i>Diode Lasers and Photonic Integrated Circuits</i>, 2nd ed. (Wiley, 2012), Ch. 3 and App. 7.</li>
+  <li>L. A. Coldren, S. W. Corzine and M. L. Mašanović, <i>Diode Lasers and Photonic Integrated Circuits</i>, 2nd ed. (Wiley, 2012), Ch. 3, 4 (gain curves, Tables 4.4 and 4.5), 5 (rate equations and modulation, Table 5.1) and App. 7.</li>
   <li>ECE 577 course notes, “Vertical Gain and Loss Definitions.”</li>
   <li>H. C. Casey, Jr., J. Appl. Phys. 49, 3684 (1978).</li>
   <li>H. C. Casey, Jr. and P. L. Carter, Appl. Phys. Lett. 44, 82 (1984).</li>

@@ -141,7 +141,7 @@ def run_analysis(design_json, options_json="{}"):
         a = laser.analyze(s, lam_guess=o.get("lambda_guess"), normalize=o.get("normalize", "bottom"),
                           spacing_passive=float(o.get("spacing_passive", 2.0)),
                           spacing_active=float(o.get("spacing_active", 0.1)),
-                          internal_efficiency=float(o.get("internal_efficiency", 1.0)),
+                          internal_efficiency=float(o.get("internal_efficiency", 0.8)),
                           rt_model=o.get("rt_model", "exact"),
                           confinement_model=o.get("confinement_model", "dispersive"))
         if not a.converged:
@@ -206,7 +206,7 @@ def sweep_point(design_json, options_json="{}"):
                                                      for L, p, _ in _rt.walk_layers(s.stack) if id(L) in ids]}
             o["lambda_guess"] = s.design_wavelength
         a = laser.analyze(s, lam_guess=o.get("lambda_guess"), normalize="bottom", spacing_passive=50.0,
-                          spacing_active=1.0, internal_efficiency=float(o.get("internal_efficiency", 1.0)),
+                          spacing_active=1.0, internal_efficiency=float(o.get("internal_efficiency", 0.8)),
                           rt_model=o.get("rt_model", "exact"),
                           confinement_model=o.get("confinement_model", "dispersive"))
         if not a.converged:

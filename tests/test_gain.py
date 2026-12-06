@@ -12,8 +12,8 @@ def test_coldren_table_5_1_vcsel_example():
     cv = gain.curve({"key": "ingaas_gaas_80A"})
     th = gain.threshold(1665, 3, 8.0, cv, eta_i=0.8, area_um2=100)
     assert th["N_th"] == pytest.approx(3.93e18, rel=2e-3)
-    assert th["n_wells"] * th["J_w"] == pytest.approx(575.2, rel=1e-3)
-    assert th["J_th"] == pytest.approx(719, rel=1e-3)
+    assert th["J_th"] == pytest.approx(575.2, rel=1e-3)            # Coldren's J = eta_i I / A
+    assert th["J_th_terminal"] == pytest.approx(719, rel=1e-3)     # 575.2 / 0.8
     assert th["I_th_mA"] == pytest.approx(0.719, rel=1e-3)
     assert th["a"] == pytest.approx(5.10e-16, rel=2e-3)
     m = gain.modulation(th, 0.0382, 2.20, 1665, 2.32, eps=1.5e-17)

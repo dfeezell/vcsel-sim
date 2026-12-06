@@ -12,7 +12,8 @@ Gain curves follow Coldren, Corzine & Masanovic, "Diode Lasers and Photonic Inte
     g(J) = g0J ln[(J + Js)/(Jtr + Js)]        J = (Jtr + Js) exp(g/g0J) - Js
 
 The three-parameter fit is used where the book gives one; otherwise the two-parameter fit (Ns = 0 or Js = 0).
-With Nw identical, equally pumped wells each well needs g_th and carries J_w, so J_th = Nw J_w / eta_i.
+With Nw identical, equally pumped wells each well needs g_th and carries J_w. Following Coldren, J = eta_i I / A is
+the current density reaching the active region, so J_th = Nw J_w and I_th = J_th A / eta_i.
 
 Small-signal modulation follows Coldren Ch. 5 (Eqs. 5.51-5.53 and Fig. 5.4), with the photon density from the
 above-threshold steady state, Np = eta_i (I - I_th)/(q v_g g_th V), and gain compression a = a0/(1 + eps Np):
@@ -150,9 +151,10 @@ def g_of_x(fit, X):
 def threshold(g_th, n_wells, well_nm, cv, eta_i=0.8, diameter_um=None, area_um2=None, route="J", abc=None):
     """Threshold carrier density, current density and current for n_wells identical wells needing g_th each.
 
-    route "J": J_th = Nw * J_w(g_th) / eta_i from the current fit.
-    route "N": N_th from the carrier fit, J_th = q Nw d (A N + B N^2 + C N^3) / eta_i with abc = (A, B, C) in
-               s^-1, cm^3/s, cm^6/s."""
+    route "J": J_th = Nw * J_w(g_th) from the current fit.
+    route "N": N_th from the carrier fit, J_th = q Nw d (A N + B N^2 + C N^3) with abc = (A, B, C) in
+               s^-1, cm^3/s, cm^6/s.
+    J is Coldren's eta_i I / A (current reaching the wells); I_th = J_th A / eta_i."""
     if not (0 < eta_i <= 1):
         raise ValueError("The injection efficiency η_i must be between 0 and 1.")
     out = {"label": cv["label"], "ref": cv["ref"], "route": route, "eta_i": eta_i, "n_wells": int(n_wells),
@@ -184,14 +186,18 @@ def threshold(g_th, n_wells, well_nm, cv, eta_i=0.8, diameter_um=None, area_um2=
         Jw, Jtr_w = x_of_g(J, g_th), J[0]
         out["dg_dJ"] = J[2] / (Jw + J[1])                       # per-well, cm^-1 / (A/cm^2)
         out["J_kind"] = cv.get("J_kind")
+    # Coldren's convention: J = eta_i I / A is the current density that reaches the active region, so
+    # J_th = Nw J_w and I_th = J_th A / eta_i; the terminal current density I/A is reported separately
     out["J_w"] = Jw
-    out["J_tr"] = n_wells * Jtr_w / eta_i                       # whole active region, at the terminals
-    out["J_th"] = n_wells * Jw / eta_i
+    out["J_tr"] = n_wells * Jtr_w
+    out["J_th"] = n_wells * Jw
+    out["J_th_terminal"] = out["J_th"] / eta_i
     if area_um2 is None and diameter_um:
         area_um2 = math.pi * diameter_um ** 2 / 4
     if area_um2:
         out["area_um2"] = area_um2
-        out["I_th_mA"] = out["J_th"] * area_um2 * 1e-8 * 1e3
+        out["I_tr_mA"] = out["J_tr"] * area_um2 * 1e-8 * 1e3 / eta_i
+        out["I_th_mA"] = out["J_th"] * area_um2 * 1e-8 * 1e3 / eta_i
         out["V_active_cm3"] = n_wells * well_nm * 1e-7 * area_um2 * 1e-8
     return out
 
@@ -234,7 +240,7 @@ def report(structure, analysis):
     d = [f.thickness_nm for f in acts]
     well = sum(d) / len(d)
     cv = curve(ar.get("curve") or {"key": "ingaas_gaas_80A"})
-    eta = float(ar.get("eta_i", 0.8))
+    eta = float(analysis.internal_efficiency)              # one eta_i for the whole program (Results tab)
     D = ar.get("diameter_um")
     D = float(D) if D not in (None, "") else None
     abc = ar.get("abc") or [0.0, 0.0, 0.0]
