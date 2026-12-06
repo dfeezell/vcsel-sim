@@ -33,7 +33,7 @@ function rtPreview() {
   }
   items.push({ level: "info", msg: `${rep.scaled_layers} layer(s) scaled${rep.kept.length ? `; kept at their physical thickness: ${rep.kept.map(uniLabel).join(", ")}` : ""}.` });
   const ch = rep.checks || [];
-  if (!ch.some((c) => c.level === "error" || c.level === "warn")) items.push({ level: "ok", msg: `No passive layer absorbs at ${fmt(rep.new_lambda, 6)} nm (every band gap at least ${0.1} eV above the photon energy).` });
+  if (!ch.some((c) => c.level === "error" || c.level === "warn" || / absorbs:/.test(c.msg))) items.push({ level: "ok", msg: `No passive layer absorbs at ${fmt(rep.new_lambda, 6)} nm (every band gap at least ${0.1} eV above the photon energy).` });
   ch.forEach((c) => items.push({ level: c.level, msg: `${uniLabel(c.layer)}: ${c.msg}` }));
   h += `<ul class="rt-chk">${items.map((i) => `<li class="${i.level}">${i.level === "error" ? "✕ " : i.level === "warn" ? "⚠ " : ""}${esc(i.msg)}</li>`).join("")}</ul>`;
   $("#rt-out").innerHTML = h;
