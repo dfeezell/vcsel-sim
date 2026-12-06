@@ -24,6 +24,7 @@
   "apertured": false,
   "marked": false,
   "color": null,
+  "grade": null,
   "kind": "layer"
  },
  "substrate": {
@@ -46,6 +47,7 @@
   "apertured": false,
   "marked": false,
   "color": null,
+  "grade": null,
   "kind": "layer"
  },
  "stack": [
@@ -69,6 +71,7 @@
    "apertured": false,
    "marked": false,
    "color": null,
+   "grade": null,
    "kind": "layer"
   },
   {
@@ -99,6 +102,7 @@
      "apertured": false,
      "marked": false,
      "color": null,
+     "grade": null,
      "kind": "layer"
     },
     {
@@ -121,16 +125,17 @@
      "apertured": false,
      "marked": false,
      "color": null,
+     "grade": null,
      "kind": "layer"
     }
    ]
   },
   {
    "name": "n-GaN",
-   "material": "AlGaN",
+   "material": "GaN",
    "x": 0.0,
    "y": 0,
-   "thickness": 2531.8224687024226,
+   "thickness": 2552.8486960696914,
    "thickness_unit": "nm",
    "index_mode": "model",
    "n_real": 3.5,
@@ -145,6 +150,7 @@
    "apertured": false,
    "marked": true,
    "color": null,
+   "grade": null,
    "kind": "layer"
   },
   {
@@ -167,11 +173,12 @@
    "apertured": false,
    "marked": false,
    "color": null,
+   "grade": null,
    "kind": "layer"
   },
   {
    "name": "n-GaN waveguide",
-   "material": "AlGaN",
+   "material": "GaN",
    "x": 0.0,
    "y": 0,
    "thickness": 150,
@@ -189,6 +196,7 @@
    "apertured": false,
    "marked": false,
    "color": null,
+   "grade": null,
    "kind": "layer"
   },
   {
@@ -219,11 +227,12 @@
      "apertured": false,
      "marked": false,
      "color": null,
+     "grade": null,
      "kind": "layer"
     },
     {
      "name": "GaN barrier",
-     "material": "AlGaN",
+     "material": "GaN",
      "x": 0.0,
      "y": 0,
      "thickness": 5.0,
@@ -241,13 +250,14 @@
      "apertured": false,
      "marked": false,
      "color": null,
+     "grade": null,
      "kind": "layer"
     }
    ]
   },
   {
    "name": "p-GaN waveguide",
-   "material": "AlGaN",
+   "material": "GaN",
    "x": 0.0,
    "y": 0,
    "thickness": 150,
@@ -265,6 +275,7 @@
    "apertured": false,
    "marked": false,
    "color": null,
+   "grade": null,
    "kind": "layer"
   },
   {
@@ -287,14 +298,15 @@
    "apertured": false,
    "marked": false,
    "color": null,
+   "grade": null,
    "kind": "layer"
   },
   {
    "name": "p-GaN contact",
-   "material": "AlGaN",
+   "material": "GaN",
    "x": 0.0,
    "y": 0,
-   "thickness": 59.21547562633419,
+   "thickness": 61.07178128786766,
    "thickness_unit": "nm",
    "index_mode": "model",
    "n_real": 3.5,
@@ -309,6 +321,7 @@
    "apertured": false,
    "marked": true,
    "color": null,
+   "grade": null,
    "kind": "layer"
   },
   {
@@ -331,6 +344,7 @@
    "apertured": false,
    "marked": false,
    "color": null,
+   "grade": null,
    "kind": "layer"
   },
   {
@@ -338,7 +352,7 @@
    "material": "HfO2",
    "x": 0,
    "y": 0,
-   "thickness": 41.23076923076916,
+   "thickness": 41.26076919999974,
    "thickness_unit": "nm",
    "index_mode": "fixed",
    "n_real": 2.1,
@@ -353,6 +367,7 @@
    "apertured": false,
    "marked": false,
    "color": null,
+   "grade": null,
    "kind": "layer"
   },
   {
@@ -383,6 +398,7 @@
      "apertured": false,
      "marked": false,
      "color": null,
+     "grade": null,
      "kind": "layer"
     },
     {
@@ -405,10 +421,11 @@
      "apertured": false,
      "marked": false,
      "color": null,
+     "grade": null,
      "kind": "layer"
     }
    ]
   }
  ],
- "notes": "UV GaN VCSEL after Z.-J. Zou, B. An, Y.-K. Wang, Y. Mei, Y.-C. Wang, L.-L. Ma, L.-Y. Ying, F. Liang, J. Yang, D.-G. Zhao, B.-P. Zhang, \"GaN-based ultraviolet vertical-cavity surface-emitting lasers operating under room-temperature continuous-wave current injection,\" Appl. Phys. Lett. 128, 253501 (2026) (Xiamen University / Institute of Semiconductors CAS / SUSTech; first CW electrically injected GaN-based UV VCSEL, 380.1 nm, threshold 7.5 mA (14.9 kA/cm2) for an 8 um B+ implanted aperture). Published: sapphire removed by laser lift-off and the n-GaN polished by CMP; double dielectric HfO2/SiO2 DBRs, 8.5 pairs on the n side (centered at 385 nm, measured T 0.777% at 380 nm, output side) and 16 pairs on the p side (centered at 360 nm, T 0.195%) on an electroplated Cu heat sink; n-GaN, 600 nm n-Al0.05Ga0.95N cladding, 150 nm n-GaN waveguide, In0.05Ga0.95N/GaN MQW, 150 nm p-GaN waveguide, 600 nm p-Al0.045Ga0.955N cladding, 60 nm p-GaN contact, 20 nm ITO on a standing-wave null and an HfO2 optical adjustment layer before the p-DBR; cavity about 4 um (375/380 nm mode spacing). The B+ implant aperture is lateral and not modeled in 1D. Chosen here (not published): n-GaN 2531.8 nm after polishing, five 3 nm wells with 5 nm GaN barriers, 41.2 nm HfO2 adjustment layer and 59.2 nm p-GaN contact (published 60), which put the wells on a peak, the ITO on a null and the resonance at 380.1 nm. HfO2 is set to a fixed n = 2.10: the HfO2 material model (Al-Kuhaili, e-beam film, n = 1.95 at 380 nm) gives 3% transmission for the 8.5-pair n-DBR, while n = 2.10 matches the index in the paper's Fig. 5(a) and gives 0.8% (measured 0.777%). GaN layers use the AlGaN model at x = 0 (Alam et al. parameters), so GaN and the low-Al claddings come from one consistent model (the Meijo GaN fit is valid only above 400 nm). Also assumed: well index fixed at the model's real part (k = 0, the wells are above the model's InGaN band gap), doping (n 3e18, p 1e19, contact 2e19 cm^-3), ITO absorption 4000 cm^-1 (the paper cites about 3200 cm^-1 at 400 nm rising to 4000 cm^-1 at 390 nm), and Au as the metal behind the p-DBR (Cu is not in the material list; the 16-pair mirror makes this nearly irrelevant)."
+ "notes": "UV GaN VCSEL after Z.-J. Zou, B. An, Y.-K. Wang, Y. Mei, Y.-C. Wang, L.-L. Ma, L.-Y. Ying, F. Liang, J. Yang, D.-G. Zhao, B.-P. Zhang, \"GaN-based ultraviolet vertical-cavity surface-emitting lasers operating under room-temperature continuous-wave current injection,\" Appl. Phys. Lett. 128, 253501 (2026) (Xiamen University / Institute of Semiconductors CAS / SUSTech; first CW electrically injected GaN-based UV VCSEL, 380.1 nm, threshold 7.5 mA (14.9 kA/cm2) for an 8 um B+ implanted aperture). Published: sapphire removed by laser lift-off and the n-GaN polished by CMP; double dielectric HfO2/SiO2 DBRs, 8.5 pairs on the n side (centered at 385 nm, measured T 0.777% at 380 nm, output side) and 16 pairs on the p side (centered at 360 nm, T 0.195%) on an electroplated Cu heat sink; n-GaN, 600 nm n-Al0.05Ga0.95N cladding, 150 nm n-GaN waveguide, In0.05Ga0.95N/GaN MQW, 150 nm p-GaN waveguide, 600 nm p-Al0.045Ga0.955N cladding, 60 nm p-GaN contact, 20 nm ITO on a standing-wave null and an HfO2 optical adjustment layer before the p-DBR; cavity about 4 um (375/380 nm mode spacing). The B+ implant aperture is lateral and not modeled in 1D. Chosen here (not published): n-GaN 2552.8 nm after polishing, five 3 nm wells with 5 nm GaN barriers, 41.3 nm HfO2 adjustment layer and 61.1 nm p-GaN contact (published 60), which put the wells on a peak, the ITO on a null and the resonance at 380.1 nm. HfO2 is set to a fixed n = 2.10: the HfO2 material model (Al-Kuhaili, e-beam film, n = 1.95 at 380 nm) gives 3% transmission for the 8.5-pair n-DBR, while n = 2.10 matches the index in the paper's Fig. 5(a) and gives 0.8% (measured 0.777%). GaN layers use the Barker GaN model (valid from 350 nm; the Meijo GaN fit is valid only above 400 nm). The AlGaN model at x = 0 was used before, but its undamped band edge gives GaN a group index of 1.81 n at 380 nm against about 1.4 n from both measured GaN data sets; the claddings stay on the AlGaN model, the only AlGaN model available. Also assumed: well index fixed at the model's real part (k = 0, the wells are above the model's InGaN band gap), doping (n 3e18, p 1e19, contact 2e19 cm^-3), ITO absorption 4000 cm^-1 (the paper cites about 3200 cm^-1 at 400 nm rising to 4000 cm^-1 at 390 nm), and Au as the metal behind the p-DBR (Cu is not in the material list; the 16-pair mirror makes this nearly irrelevant)."
 }
