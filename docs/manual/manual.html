@@ -342,7 +342,7 @@ a = analyze(s); print(a.threshold_gain, a.wavelength)</p>
 <h1>7. Optical model and conventions</h1>
 <p>The engine solves Maxwell's equations in the frequency domain for a planar stack: homogeneous, isotropic, laterally infinite layers between two semi-infinite media, the exit medium on top and the substrate below, with light at normal incidence. z points down from the top surface. This part gives the equations the program uses and the order in which it applies them.</p>
 <h2>7.1 Fields in a layer</h2>
-<p>In layer j, with u measured from the layer's top face,</p>
+<p>Inside layer j the field is written in terms of a local depth coordinate u: the distance below the layer's own top face, measured toward the substrate, so u = 0 at the top face and u = d<sub>j</sub> at the bottom face (d<sub>j</sub> = layer thickness). Each layer has its own u, which starts again at zero in the next layer. Then</p>
 <span class="eq">E = A<sub>j</sub> e<sup>ik<sub>j</sub>u</sup> + B<sub>j</sub> e<sup>−ik<sub>j</sub>u</sup>,&nbsp;&nbsp; H = ñ<sub>j</sub>(A<sub>j</sub> e<sup>ik<sub>j</sub>u</sup> − B<sub>j</sub> e<sup>−ik<sub>j</sub>u</sup>),&nbsp;&nbsp; k<sub>j</sub> = 2πñ<sub>j</sub>/λ,&nbsp;&nbsp; ñ<sub>j</sub> = n<sub>j</sub> + iκ<sub>j</sub></span>
 <p>A is the wave traveling down (toward the substrate) and B the wave traveling up; H is the tangential magnetic field in units of the free-space admittance, so A = (E + H/ñ)/2 and B = (E − H/ñ)/2. The time dependence is e<sup>−iωt</sup>, so κ &gt; 0 is loss. A power absorption coefficient α (cm⁻¹) enters as κ = αλ/4π, and material gain g as α = −g, i.e. κ = −gλ/4π.</p>
 <h2>7.2 Transfer matrices</h2>
