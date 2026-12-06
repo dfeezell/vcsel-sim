@@ -498,12 +498,21 @@ def dbr_design(options_json):
                 L = _layer_spec(sec[key], f"{key} {k}")
                 L.thickness, L.thickness_unit = 0.25 * lk / float(np.real(np.atleast_1d(L.index(lk))[0])), "nm"
                 ab.append(L)
-            extra.append((int(float(nk)), ab, lk))
+            gk = sec.get("grading", "same")          # "same" (default): the grading of section 1
+            if gk == "same":
+                gk = grading
+            elif gk and (gk.get("profile", "none") in ("none", "") or not float(gk.get("thickness_nm", 0) or 0)):
+                gk = None
+            if gk:
+                from .structure import can_grade
+                if not can_grade(*ab):
+                    raise ValueError(f"Section {k}: grading needs the same alloy model on both layers (e.g. AlGaAs with two compositions).")
+            extra.append((int(float(nk)), ab, lk, gk or None))
 
         def build(npairs):
             st = [Group(name=o.get("name", "DBR"), repeats=npairs, children=[A, B], grading=grading)]
-            st += [Group(name=f"{o.get('name', 'DBR')} section {k}", repeats=n, children=ab, grading=grading)
-                   for k, (n, ab, _) in enumerate(extra, start=2)]
+            st += [Group(name=f"{o.get('name', 'DBR')} section {k}", repeats=n, children=ab, grading=gk)
+                   for k, (n, ab, _, gk) in enumerate(extra, start=2)]
             return Structure(name="DBR", design_wavelength=lam0, top=inc, substrate=ext, stack=st)
 
         s = build(m)
@@ -543,8 +552,8 @@ def dbr_design(options_json):
             R_an, dl_stop, pen = None, None, {}
         grp = Group(name=o.get("name", "DBR"), repeats=m, role=o.get("role", "none"), children=[A, B], grading=grading)
         groups = [grp.to_dict()] + [Group(name=f"{o.get('name', 'DBR')} section {k}", repeats=n, role=o.get("role", "none"),
-                                          children=ab, grading=grading).to_dict()
-                                    for k, (n, ab, _) in enumerate(extra, start=2)]
+                                          children=ab, grading=gk).to_dict()
+                                    for k, (n, ab, _, gk) in enumerate(extra, start=2)]
         return ok({
             "spectrum": {"wavelength": spec["wavelength"], "R": spec["R"], "T": spec["T"],
                          "phase_deg": spec["phase_deg"]},
@@ -552,12 +561,12 @@ def dbr_design(options_json):
                                           "phase_deg": float(at["phase_deg"][0])},
             "n_first": nA, "n_second": nB, "n_incident": n0, "n_exit": ns,
             "d_first": dA, "d_second": dB, "period": dA + dB, "total_thickness": float(sum(f.thickness_nm for f in flat)),
-            "graded": bool(grading), "graded_note": graded_note,
+            "graded": bool(grading) or any(e[3] for e in extra), "graded_note": graded_note,
             "layers": [{"name": f.layer.name, "x": f.layer.x, "y": f.layer.y, "material": f.layer.material, "d": f.thickness_nm} for f in flat],
             "R_analytic": R_an, "stopband_analytic": dl_stop, "penetration": pen,
             "R_vs_pairs": Rm, "pairs_needed": need, "group": grp.to_dict(), "groups": groups,
             "sections": [{"pairs": n, "lambda0": lk, "d_first": ab[0].physical_thickness(lam0), "d_second": ab[1].physical_thickness(lam0)}
-                         for n, ab, lk in extra],
+                         for n, ab, lk, _ in extra],
         })
     except Exception as e:
         return fail(e)

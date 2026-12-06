@@ -1270,18 +1270,18 @@ function dbrFromDesign(explicit = false) {
   dbrSecRows().forEach((r) => r.remove());
   all.slice(1).forEach((gk, i) => {
     const [a, b] = orient(prs[i + 1]);
-    dbrAddSection({ first: a, second: b, pairs: Math.min(Math.max(1, gk.repeats | 0), DBR_MAX_PAIRS), lambda0: dbrBragg(prs[i + 1], lam) }, false);
+    const gi = prs[i + 1].grading, same = JSON.stringify(gi && [gi.profile, +gi.thickness_nm]) === JSON.stringify(pr.grading && [pr.grading.profile, +pr.grading.thickness_nm]);
+    dbrAddSection({ first: a, second: b, pairs: Math.min(Math.max(1, gk.repeats | 0), DBR_MAX_PAIRS), lambda0: dbrBragg(prs[i + 1], lam),
+      grading: same ? "same" : gi ? { profile: gi.profile, thickness_nm: +gi.thickness_nm } : null }, false);
   });
   const gname = (x) => x.name || side + " DBR";
   const gtxt = pr.grading ? `${fmt(+pr.grading.thickness_nm, 4)} nm ${pr.grading.profile === "biparabolic" ? "bi-parabolic" : "linear"} grades` : "";
   const det = [new RegExp(`\\b${g.repeats} pairs`).test(gname(g)) ? "" : `${g.repeats} pairs`, gtxt].filter(Boolean).join(", ");
   let msg = all.length > 1
-    ? `Taken from the design's ${side} DBR, ${all.length} sections from the cavity outwards: ${all.map((x) => `<b>${subHTML(gname(x))}</b>`).join(", ")}${gtxt ? ` (${gtxt})` : ""}.`
+    ? `Taken from the design's ${side} DBR, ${all.length} sections from the cavity outwards: ${all.map((x) => `<b>${subHTML(gname(x))}</b>`).join(", ")}${gtxt ? ` (section 1: ${gtxt})` : ""}.`
     : `Taken from the design's <b>${subHTML(gname(g))}</b>${det ? ` (${det})` : ""}.`;
   if (prs.some((p) => p.grading && p.grading.layers))
     msg += ` Its grades are graded layers with their own thicknesses; here they are drawn as interface grades with the Bragg period kept, so R is a close approximation.`;
-  if (prs.some((p) => JSON.stringify(p.grading && [p.grading.profile, +p.grading.thickness_nm]) !== JSON.stringify(pr.grading && [pr.grading.profile, +pr.grading.thickness_nm])))
-    msg += ` The sections are graded differently; the tab uses the grading of the section next to the cavity for all of them.`;
   dbrSrc(msg);
   S.dbrAuto = true;
   return true;
@@ -1332,6 +1332,8 @@ function dbrAddSection(sec, run = true) {
   row.innerHTML = `<b class="dbr-secn">Section ${n}</b> ${MED_HTML(id + "a", "1st")} ${MED_HTML(id + "b", "2nd")}
     <label>Pairs <input type="number" class="dbr-sp" min="1" max="500" step="1" style="width:56px"></label>
     <label><span>λ<sub>0</sub></span> <input type="number" class="dbr-sl" step="0.1" style="width:76px"> nm</label>
+    <label title="Graded interfaces in this section (same alloy on both layers), with its Bragg period kept">Grading <select class="dbr-sg"><option value="same">as section 1</option><option value="none">abrupt</option><option value="linear">linear</option><option value="biparabolic">bi-parabolic</option></select></label>
+    <label class="dbr-sgt-w" hidden><input type="number" class="dbr-sgt" min="0" step="1" style="width:56px"> nm</label>
     <button class="icon dbr-secx" title="Remove this section">✕</button>`;
   host.appendChild(row);
   const lam = +$("#dbr-lam").value || S.design?.design_wavelength || 980;
@@ -1345,6 +1347,12 @@ function dbrAddSection(sec, run = true) {
     w.querySelector(".dbr-y").addEventListener("change", busy(() => runDbr()));
   });
   $(".dbr-sp", row).value = src.pairs; $(".dbr-sl", row).value = src.lambda0;
+  const gr = src.grading;                                    // undefined / "same": as section 1; null: abrupt
+  $(".dbr-sg", row).value = gr === undefined || gr === "same" ? "same" : gr ? gr.profile : "none";
+  $(".dbr-sgt", row).value = gr && gr !== "same" ? fmt(+gr.thickness_nm, 4) : ($("#dbr-grade-t").value || 20);
+  const syncG = () => { $(".dbr-sgt-w", row).hidden = !["linear", "biparabolic"].includes($(".dbr-sg", row).value); };
+  syncG();
+  $(".dbr-sg", row).addEventListener("change", busy(() => { syncG(); runDbr(); })); $(".dbr-sgt", row).addEventListener("change", busy(() => runDbr()));
   $(".dbr-sp", row).addEventListener("change", busy(() => runDbr())); $(".dbr-sl", row).addEventListener("change", busy(() => runDbr()));
   $(".dbr-secx", row).addEventListener("click", busy(() => { row.remove(); dbrSecRows().forEach((r, i) => { $(".dbr-secn", r).textContent = `Section ${i + 2}`; }); S.dbrAuto = false; runDbr(); }));
   if (run) withBusy(() => runDbr(), "Designing the DBR…");
@@ -1354,7 +1362,10 @@ function dbrSections() {
     const id = r.dataset.id;
     const pairs = readNum($(".dbr-sp", r), { min: 1, max: DBR_MAX_PAIRS, int: true, label: `Section ${i + 2} pairs`, def: 10 });
     const lambda0 = readNum($(".dbr-sl", r), { min: 100, max: 20000, label: `Section ${i + 2} λ₀`, unit: "nm", def: +$("#dbr-lam").value });
-    return { first: dbrSpec(id + "a"), second: dbrSpec(id + "b"), pairs, lambda0 };
+    const gv = $(".dbr-sg", r).value;
+    const grading = gv === "same" ? "same" : gv === "none" ? null
+      : { profile: gv, thickness_nm: readNum($(".dbr-sgt", r), { min: 0, max: 200, label: `Section ${i + 2} grading thickness`, unit: "nm", def: 20 }), steps: 10, keep_period: true };
+    return { first: dbrSpec(id + "a"), second: dbrSpec(id + "b"), pairs, lambda0, grading };
   });
 }
 const DBR_MAX_PAIRS = 500;
@@ -1376,8 +1387,12 @@ function runDbr() {
 }
 function dbrDesc(withPairs = true) {
   const nm = (k) => { const s = dbrSpec(k); return s.material === "Generic" ? s.name : subFormula(s.name); };
-  const gr = S.dbr?.graded ? `, ${$("#dbr-grade-t").value} nm ${$("#dbr-grade").value === "biparabolic" ? "bi-parabolic" : "linear"} grades` : "";
-  const secs = dbrSecRows().map((r) => `${$(".dbr-sp", r).value} at ${$(".dbr-sl", r).value} nm`);
+  const gr = S.dbr && $("#dbr-grade").value !== "none" ? `, ${$("#dbr-grade-t").value} nm ${$("#dbr-grade").value === "biparabolic" ? "bi-parabolic" : "linear"} grades` : "";
+  const secs = dbrSecRows().map((r) => {
+    const gv = $(".dbr-sg", r).value;
+    const g = gv === "same" ? "" : gv === "none" ? ", abrupt" : `, ${$(".dbr-sgt", r).value} nm ${gv === "biparabolic" ? "bi-parabolic" : "linear"}`;
+    return `${$(".dbr-sp", r).value} at ${$(".dbr-sl", r).value} nm${g}`;
+  });
   const more = secs.length ? `<br>+ sections: ${secs.join(", ")}` : "";
   return wrapLegend(`${withPairs ? $("#dbr-pairs").value + "-pair " : ""}${nm("first")}/${nm("second")} DBR${gr}, λ<sub>0</sub> = ${$("#dbr-lam").value} nm${more}<br>from ${nm("incident")}, exit ${nm("exit")}`);
 }

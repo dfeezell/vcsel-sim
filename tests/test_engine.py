@@ -598,3 +598,20 @@ def test_dbr_design_extra_section_widens_stopband():
     from vcsel_sim import materials
     n = float(np.real(np.atleast_1d(materials.index("AlGaAs", np.array([1040.0]), 0.9, 0))[0]))
     assert abs(two["sections"][0]["d_first"] - 1040 / (4 * n)) < 1e-6
+
+
+def test_dbr_design_section_grading_options():
+    import json
+    from vcsel_sim import api
+    A, B = {"material": "AlGaAs", "x": 0.9}, {"material": "AlGaAs", "x": 0}
+    g1 = {"profile": "linear", "thickness_nm": 20, "steps": 10, "keep_period": True}
+    base = {"lambda0": 980, "pairs": 20, "first": A, "second": B, "incident": {"material": "AlGaAs", "x": 0},
+            "exit": {"material": "AlGaAs", "x": 0}, "grading": g1}
+    sec = {"lambda0": 1040, "pairs": 15, "first": A, "second": B}
+    same = json.loads(api.dbr_design(dict(base, sections=[dict(sec, grading="same")])))
+    abrupt = json.loads(api.dbr_design(dict(base, sections=[dict(sec, grading=None)])))
+    own = json.loads(api.dbr_design(dict(base, sections=[dict(sec, grading=dict(g1, profile="biparabolic", thickness_nm=10))])))
+    assert same["groups"][1]["grading"]["profile"] == "linear"
+    assert "grading" not in abrupt["groups"][1] or not abrupt["groups"][1]["grading"]
+    assert own["groups"][1]["grading"]["profile"] == "biparabolic" and own["groups"][1]["grading"]["thickness_nm"] == 10
+    assert same["at_design"]["R"] != abrupt["at_design"]["R"]

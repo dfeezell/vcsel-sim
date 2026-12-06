@@ -1,6 +1,6 @@
 /* Help & theory text for the "Help & theory" tab. */
 window.ABOUT_HTML = `
-<p class="note"><b>Version 3.69</b> (December 2026). This tab is a short summary. The full <a href="docs/VCSEL_Simulator_Manual.pdf" target="_blank" rel="noopener">user manual (PDF)</a> covers operation, the physics, assumptions and limitations in detail.</p>
+<p class="note"><b>Version 3.70</b> (December 2026). This tab is a short summary. The full <a href="docs/VCSEL_Simulator_Manual.pdf" target="_blank" rel="noopener">user manual (PDF)</a> covers operation, the physics, assumptions and limitations in detail.</p>
 <h2>Getting started</h2>
 <p>The quickest start is <b>File ▸ Templates</b>, grouped by material system (GaAs, InP, GaN). Each template follows a published device, and its <b>Design notes</b> tab gives
 the source paper, the published layer values, and every choice made where the paper is silent (for example spacer thicknesses solved to put the wells on a standing-wave peak).
@@ -64,7 +64,7 @@ or a stand-alone mirror lit from above or from below. For the two DBR choices th
 the drawing shows the mirror as it will sit in the stack (a top DBR has the cavity side at the bottom), and Insert keeps the 1st layer next to the cavity.
 Then choose the two layers and the exit medium, and set the number of pairs.
 The tab starts from the loaded design's own mirror (graded and multi-section mirrors included); a line above the results says where the values came from.
-<b>＋ Add section</b> adds a further section with its own layers, pairs and λ<sub>0</sub>, e.g. a second stack at a longer λ<sub>0</sub> to widen the stopband; Insert replaces all sections of that mirror.
+<b>＋ Add section</b> adds a further section with its own layers, pairs, λ<sub>0</sub> and (optionally) grading, e.g. a second stack at a longer λ<sub>0</sub> to widen the stopband; Insert replaces all sections of that mirror.
 The tab shows the spectrum, R at λ<sub>0</sub> (transfer matrix and analytic), the stopband width, the penetration depth, R (or 1 − R) versus the number of pairs, and how many pairs reach a target reflectance.
 The <b>stopband</b> is the continuous band around λ<sub>0</sub> with R ≥ 99% (the usual VCSEL convention; the threshold can be changed). It is zero until the mirror reaches 99% and widens with more pairs toward the
 infinite-stack width (4λ<sub>0</sub>/π) arcsin[(n<sub>2</sub> − n<sub>1</sub>)/(n<sub>2</sub> + n<sub>1</sub>)], which is shown next to it.
