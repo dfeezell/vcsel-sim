@@ -268,3 +268,51 @@ def report(structure, analysis):
         out["curves"] = {"I_mA": cur, "f_R_GHz": [m["f_R_GHz"] for m in ms], "f3dB_GHz": [m["f3dB_GHz"] for m in ms],
                          "P_mW": [(th["slope_W_per_A"] or 0) * (I - Ith) for I in cur]}
     return out
+
+
+def fit_points(x, g, three=True):
+    """Least-squares fit of g = g0 ln[(X + Xs)/(Xtr + Xs)] to measured or simulated (X, g) points.
+
+    For a fixed Xs the model is linear in ln(X + Xs): g = g0 ln(X + Xs) - g0 ln(Xtr + Xs), so g0 and Xtr come from
+    a straight-line fit; Xs is then found by a bounded 1-D search (three=True), or held at 0 (two-parameter fit).
+    Returns {"fit": (Xtr, Xs, g0), "rms": cm^-1, "two": (Xtr, g0), "rms_two": cm^-1}."""
+    import numpy as np
+    x, g = np.asarray(x, float), np.asarray(g, float)
+    if len(x) < 3 or len(x) != len(g):
+        raise ValueError("Give at least three (X, gain) points.")
+    if np.any(x <= 0):
+        raise ValueError("Carrier or current densities must be positive.")
+
+    def lin(xs):
+        u = np.log(x + xs)
+        A = np.vstack([u, np.ones_like(u)]).T
+        (g0, c), *_ = np.linalg.lstsq(A, g, rcond=None)
+        if g0 <= 0:
+            return None
+        xtr = math.exp(-c / g0) - xs
+        r = float(np.sqrt(np.mean((A @ [g0, c] - g) ** 2)))
+        return (float(xtr), float(xs), float(g0)), r
+
+    two = lin(0.0)
+    if two is None:
+        raise ValueError("The points do not rise with density, so no logarithmic fit exists.")
+    out = {"two": (two[0][0], two[0][2]), "rms_two": two[1], "fit": two[0], "rms": two[1]}
+    if three:
+        lo, hi = -0.999 * float(x.min()), 20 * float(x.max())
+        grid = np.concatenate([np.linspace(lo, 0, 40, endpoint=False), np.geomspace(1e-3 * float(x.max()), hi, 80)])
+        best = min((r for r in (lin(s) for s in grid) if r is not None), key=lambda t: t[1])
+        a, b = best[0][1] - 0.1 * abs(hi - lo) / 80, best[0][1] + 0.1 * abs(hi - lo) / 80
+        a = max(a, lo)
+        for _ in range(60):                                   # golden-section refinement of Xs
+            m1, m2 = a + 0.382 * (b - a), a + 0.618 * (b - a)
+            r1, r2 = lin(m1), lin(m2)
+            if r1 is None or (r2 is not None and r2[1] < r1[1]):
+                a = m1
+            else:
+                b = m2
+        cand = lin(0.5 * (a + b))
+        if cand and cand[1] < best[1]:
+            best = cand
+        if best[1] < out["rms"]:
+            out["fit"], out["rms"] = best
+    return out

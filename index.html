@@ -10,7 +10,7 @@
 <meta name="description" content="Browser-based 1D transfer-matrix VCSEL design tool: layer stacks, threshold gain, standing-wave field, mirror reflectance.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="web/app.css?v=3.80">
+<link rel="stylesheet" href="web/app.css?v=3.81">
 <script src="https://cdn.jsdelivr.net/npm/plotly.js-dist-min@2.35.2/plotly.min.js"></script>
 <script src="https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js"></script>
 </head>
@@ -270,6 +270,13 @@
         <label>N<sub>tr</sub> <input type="number" id="ar-ntr" step="any" style="width:64px"></label><label>N<sub>s</sub> <input type="number" id="ar-ns" step="any" style="width:64px"></label><label>g<sub>0N</sub> <input type="number" id="ar-g0n" step="any" style="width:70px"></label><span class="hint">(10¹⁸ cm⁻³, cm⁻¹)</span>
         <label>J<sub>tr</sub> <input type="number" id="ar-jtr" step="any" style="width:64px"></label><label>J<sub>s</sub> <input type="number" id="ar-js" step="any" style="width:64px"></label><label>g<sub>0J</sub> <input type="number" id="ar-g0j" step="any" style="width:70px"></label><span class="hint">(A/cm², cm⁻¹; leave a set blank if unknown, N<sub>s</sub> or J<sub>s</sub> blank = two-parameter)</span>
         <label>Well <input type="number" id="ar-wellnm" step="any" style="width:56px"> nm</label>
+        <button class="btn sm" id="ar-fit-open" title="Fit the parameters to measured or simulated gain points">Fit from points…</button>
+      </div>
+      <div class="plot-opts" id="ar-fit" style="display:none; align-items:flex-start">
+        <label>Points are <select id="ar-fit-kind"><option value="N">carrier density N (10¹⁸ cm⁻³), gain (cm⁻¹)</option><option value="J">current density per well J (A/cm²), gain (cm⁻¹)</option></select></label>
+        <textarea id="ar-fit-text" rows="5" style="width:260px; font-family:var(--mono, monospace); font-size:12px" placeholder="Paste two columns, e.g.&#10;2.0, 650&#10;3.0, 1300&#10;4.0, 1750&#10;(comma, tab or space separated; header lines are skipped)"></textarea>
+        <button class="btn sm primary" id="ar-fit-go">Fit</button>
+        <span id="ar-fit-out" class="hint" style="max-width:420px"></span>
       </div>
       <div class="plot-opts" id="ar-abc" style="display:none">
         <b>Recombination</b> <label>A <input type="number" id="ar-a" step="any" style="width:80px"> s⁻¹</label><label>B <input type="number" id="ar-b" step="any" style="width:80px"> cm³/s</label><label>C <input type="number" id="ar-c" step="any" style="width:80px"> cm⁶/s</label>
@@ -339,12 +346,12 @@
 </dialog>
 <div id="toast" class="toast"></div>
 
-<script src="web/about.js?v=3.80"></script>
-<script src="web/stackviz.js?v=3.80"></script>
-<script src="web/app.js?v=3.80"></script>
-<script src="web/editor.js?v=3.80"></script>
-<script src="web/sweep.js?v=3.80"></script>
-<script src="web/active.js?v=3.80"></script>
-<script src="web/retarget.js?v=3.80"></script>
+<script src="web/about.js?v=3.81"></script>
+<script src="web/stackviz.js?v=3.81"></script>
+<script src="web/app.js?v=3.81"></script>
+<script src="web/editor.js?v=3.81"></script>
+<script src="web/sweep.js?v=3.81"></script>
+<script src="web/active.js?v=3.81"></script>
+<script src="web/retarget.js?v=3.81"></script>
 </body>
 </html>

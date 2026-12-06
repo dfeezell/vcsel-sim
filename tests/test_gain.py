@@ -54,3 +54,15 @@ def test_n_route_with_abc_matches_coldren_example_4_8():
 def test_tm_curve_and_well_width_warnings():
     th = gain.threshold(1000, 2, 6.0, gain.curve({"key": "ingaas_inp_120A_t037"}))
     assert any("TM" in w for w in th["warnings"]) and any("thick" in w for w in th["warnings"])
+
+
+def test_fit_points_recovers_coldren_parameters():
+    import numpy as np
+    N = np.linspace(2, 8, 15)
+    f = gain.fit_points(N, 1800 * np.log((N - 0.4) / 1.4))
+    assert f["fit"] == pytest.approx((1.8, -0.4, 1800), rel=1e-8, abs=1e-8)
+    J = np.linspace(60, 600, 12)
+    f = gain.fit_points(J, 1100 * np.log((J - 10) / 40))
+    assert f["fit"] == pytest.approx((50, -10, 1100), rel=1e-8, abs=1e-8)
+    f2 = gain.fit_points(J, 1200 * np.log(J / 50), three=False)
+    assert f2["two"] == pytest.approx((50, 1200), rel=1e-10)

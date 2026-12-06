@@ -16,6 +16,8 @@ function initActiveTab() {
   const all = ["ar-on", "ar-curve", "ar-jalt", "ar-route", ...AR_NUM].map(arEl);
   all.forEach((el) => el.addEventListener("change", () => { arToDesign(); arSyncControls(); changed(); }));
   arEl("ar-csv").addEventListener("click", arCSV);
+  arEl("ar-fit-open").addEventListener("click", () => { const f = arEl("ar-fit"); f.style.display = f.style.display === "none" ? "" : "none"; });
+  arEl("ar-fit-go").addEventListener("click", arFitPoints);
   // one η_i for the whole program: this box is the Results tab's box
   arEl("ar-eta").value = $("#eta-i").value;
   arEl("ar-eta").addEventListener("change", () => { $("#eta-i").value = arEl("ar-eta").value; $("#eta-i").dispatchEvent(new Event("change")); });
@@ -72,6 +74,7 @@ function arDefaultCurve() {
 function arSyncControls() {
   const key = arEl("ar-curve").value, c = AR.cat.find((x) => x.key === key);
   arEl("ar-custom").style.display = key === "custom" ? "" : "none";
+  if (key !== "custom") arEl("ar-fit").style.display = "none";
   arEl("ar-jalt-l").style.display = c && c.J_alt ? "" : "none";
   arEl("ar-abc").style.display = arEl("ar-route").value === "N" ? "" : "none";
   const off = !arEl("ar-on").checked;
@@ -173,4 +176,22 @@ function arCSV() {
     am.curves.I_mA.forEach((I, i) => { s += `${I},${am.curves.P_mW[i]},${am.curves.f_R_GHz[i]},${am.curves.f3dB_GHz[i]}\n`; });
   }
   download(`${(S.design.name || "vcsel").replace(/[^\w.-]+/g, "_")}_gain_current.csv`, s);
+}
+
+// Fit the custom curve's N or J parameters to pasted (density, gain) points: three-parameter least squares,
+// with the two-parameter fit shown alongside so the user can choose
+function arFitPoints() {
+  const x = [], g = [];
+  for (const line of arEl("ar-fit-text").value.split(/\r?\n/)) {
+    const v = line.trim().split(/[\s,;]+/).map(Number);
+    if (v.length >= 2 && Number.isFinite(v[0]) && Number.isFinite(v[1])) { x.push(v[0]); g.push(v[1]); }
+  }
+  let r; try { r = call("fit_gain_points", JSON.stringify({ x, g })); } catch (e) { arEl("ar-fit-out").textContent = e.message; return; }
+  const kind = arEl("ar-fit-kind").value, [Xtr, Xs, g0] = r.fit;
+  const ids = kind === "N" ? ["ar-ntr", "ar-ns", "ar-g0n"] : ["ar-jtr", "ar-js", "ar-g0j"];
+  [Xtr, Xs, g0].forEach((v, i) => { arEl(ids[i]).value = +v.toPrecision(5); });
+  const u = kind === "N" ? "×10¹⁸ cm⁻³" : "A/cm²";
+  arEl("ar-fit-out").innerHTML = `${x.length} points. Three-parameter: ${kind}<sub>tr</sub> = ${fmt(Xtr, 4)}, ${kind}<sub>s</sub> = ${fmt(Xs, 4)} ${u}, g<sub>0</sub> = ${fmt(g0, 4)} cm⁻¹, rms error ${fmt(r.rms, 3)} cm⁻¹ (entered above).`
+    + ` Two-parameter: ${kind}<sub>tr</sub> = ${fmt(r.two[0], 4)}, g<sub>0</sub> = ${fmt(r.two[1], 4)}, rms ${fmt(r.rms_two, 3)} cm⁻¹.`;
+  arToDesign(); arSyncControls(); changed();
 }

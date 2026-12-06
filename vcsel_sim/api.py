@@ -109,6 +109,15 @@ def gain_catalog():
     return ok({"curves": gain.catalog()})
 
 
+def fit_gain_points(points_json):
+    """{"x": [...], "g": [...]} -> three- and two-parameter logarithmic fits (gain.fit_points)."""
+    try:
+        o = json.loads(points_json)
+        return ok(gain.fit_points(o["x"], o["g"], three=bool(o.get("three", True))))
+    except Exception as e:
+        return fail(e)
+
+
 def material_catalog():
     try:
         return ok({"materials": materials.catalog()})
