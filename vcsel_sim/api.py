@@ -452,7 +452,7 @@ def _r_vs_pairs(build, M, lam0):
 
 
 def dbr_design(options_json):
-    """Stand-alone quarter-wave DBR designer.
+    """Stand-alone quarter-wave DBR Designer.
 
     options: {lambda0, pairs, first: {material,x,...}, second: {...}, incident: {...}, exit: {...},
               lambda_min, lambda_max, points, targets: [0.99, ...], role, name}

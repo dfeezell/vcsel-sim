@@ -228,12 +228,12 @@ function loadTemplate(name) {
     if (file) {
       fetch("examples/" + file, { cache: "no-cache" }).then((r) => r.json()).then((d) => {
         setDesign(d);
-        if (d.notes) toast("Template loaded. Its source and the choices made are in the Design notes tab.");
+        if (d.notes) toast("Template loaded. Its source and the choices made are in the Design Notes tab.");
       }).catch((e) => toast(e.message, true));
       return;
     }
     const d = call("template", name).design; setDesign(d);
-    if (d.notes) toast("Template loaded. Its description is in the Design notes tab.");
+    if (d.notes) toast("Template loaded. Its description is in the Design Notes tab.");
   } catch (e) { toast(e.message, true); }
 }
 
@@ -1050,7 +1050,7 @@ function renderResults() {
     h += `<tr><td>${m}</td><td class="n cx">${fmt(c[0], 6)} ${c[1] < 0 ? "−" : "+"} ${fmt(Math.abs(c[1]), 6)}i</td><td></td>${showV ? `<td class="n cx">${fmt(cv[0], 6)} ${cv[1] < 0 ? "−" : "+"} ${fmt(Math.abs(cv[1]), 6)}i</td>` : ""}<td class="def">${i === 0 ? "this program: exp(−iωt), k&gt;0 = loss; Vertical column: Vertical's sign convention" : ""}</td></tr>`;
   });
   h += cavityRows(r.cavity, showV);
-  h += `</tbody></table><p class="note">Solved in ${fmt(A.ms, 3)} ms. “Vertical convention” reproduces Vertical's numerical rules (|E|² sampled at the chosen point spacing, Γ<sub>enh</sub> relative to peak|E|²/2, transmission split by |E|² at the boundaries) for cross-checking old results; the Value column is the exact energy balance. See Help &amp; theory.</p>`;
+  h += `</tbody></table><p class="note">Solved in ${fmt(A.ms, 3)} ms. “Vertical convention” reproduces Vertical's numerical rules (|E|² sampled at the chosen point spacing, Γ<sub>enh</sub> relative to peak|E|²/2, transmission split by |E|² at the boundaries) for cross-checking old results; the Value column is the exact energy balance. See Help &amp; Theory.</p>`;
   el.innerHTML = h;
 }
 $("#res-vertical").addEventListener("change", renderResults);
@@ -1114,7 +1114,7 @@ function renderMatRefs(m) {
 }
 
 
-/* ------------------------------------------------------------------ DBR design tab */
+/* ------------------------------------------------------------------ DBR Design tab */
 const DBR_DEFAULT = { incident: { material: "AlGaAs", x: 0 }, first: { material: "AlGaAs", x: 0.9 }, second: { material: "AlGaAs", x: 0 }, exit: { material: "AlGaAs", x: 0 } };
 function initDbrTab() {
   $$(".dbr-medium").forEach((w) => {
@@ -1147,17 +1147,28 @@ function initDbrTab() {
     if (!S.dbr) return;
     const gs = dbrDesign().stack;                          // oriented as drawn: section 1's 1st layer touches the cavity
     const g = gs.find((x) => !/ section \d+$/.test(x.name)) || gs[0];
-    let what = "Inserted";
+    let what = "Inserted", kept = 0;
+    // section 1 is built in waves (quarter-wave at the tab's λ0); in the stack, waves count at λdesign, so when the
+    // two differ its thicknesses go in as nm at λ0, keeping the mirror centered where it was designed
+    const lam0 = +$("#dbr-lam").value, lamD = S.design.design_wavelength;
+    if (Math.abs(lam0 - lamD) > 1e-9) for (const L of g.children) if ((L.thickness_unit || "nm") === "waves") {
+      let n = +L.n_real || 3;
+      if (!(L.index_mode === "fixed" || L.material === "Generic"))
+        try { n = call("material_index", L.material, +L.x || 0, +L.y || 0, lam0, lam0, 1, S.design.temperature ?? 23).n[0]; } catch (e) { toast(e.message, true); return; }
+      L.thickness = +(L.thickness * lam0 / n).toFixed(4); L.thickness_unit = "nm";
+    }
     if (g.role === "none") { if (gs.length > 1) { toast("A stand-alone mirror with several sections cannot be inserted; use Save as design.", true); return; } stackAction("insert", g); }
     else {
       // a mirror with a role goes where that mirror belongs: replace all of its existing sections (top-level groups
       // with that role) with the new ones, else at the end of the stack (bottom DBR) or the start (top DBR)
       const st = S.design.stack;
       const old = st.map((it, i) => (it.kind === "group" && it.role === g.role ? i : -1)).filter((i) => i >= 0);
+      kept = dbrInherit(gs, dbrGroups(st, g.role));
+      for (const x of gs) if (x.name) x.name = x.name.replace(/\b\d+ pairs\b/, `${x.repeats} pairs`);   // names that state the pair count
       tagIds(gs);
       if (old.length) {
         const keep = st[old.find((i) => !/ section \d+$/.test(st[i].name || "")) ?? old[0]].name;
-        if (keep && !/ section \d+$/.test(keep)) g.name = keep;
+        if (keep && !/ section \d+$/.test(keep)) g.name = keep.replace(/\b\d+ pairs\b/, `${g.repeats} pairs`);
         const at = old[0]; for (const i of old.slice().reverse()) st.splice(i, 1);
         st.splice(at, 0, ...gs); S.sel = ["stack", at + gs.indexOf(g)];
         what = "Replaced the " + (g.role === "bottom_dbr" ? "bottom" : "top") + " DBR" + (old.length > 1 ? ` (${old.length} sections)` : "") + " with";
@@ -1166,18 +1177,68 @@ function initDbrTab() {
       else { st.unshift(...gs); S.sel = ["stack", gs.indexOf(g)]; }
       changed();
     }
-    const note = +$("#dbr-lam").value !== S.design.design_wavelength ? ` (section 1 is in waves, so in the stack it is quarter-wave at λdesign = ${S.design.design_wavelength} nm)` : "";
+    const note = kept === gs.length ? " (the design's own layers, with the pair count from this tab)"
+      : (kept ? ` (${kept} unchanged section${kept > 1 ? "s keep" : " keeps"} the design's own layers)` : "")
+        + (Math.abs(lam0 - lamD) > 1e-9 && kept < gs.length ? ` (new layers are quarter-wave at their λ0, thicknesses in nm)` : "");
     const more = gs.length > 1 ? ` + ${gs.filter((x) => x !== g).map((x) => x.repeats).join(" + ")} pairs in ${gs.length - 1} more section${gs.length > 2 ? "s" : ""}` : "";
     toast(`${what} ${g.name}: ${g.repeats} pairs${more}${note}. Undo (Ctrl+Z) restores the previous stack.`, false, 7000);
   });
   $("#btn-dbr-csv").addEventListener("click", () => {
     if (!S.dbr) return;
     const D = S.dbr, sp = D.spectrum;
-    let t = `# quarter-wave DBR at ${$("#dbr-lam").value} nm, ${$("#dbr-pairs").value} pairs\nwavelength_nm,R,T,phase_deg\n`;
+    const dd = dbrDesign(), gr = $("#dbr-grade").value !== "none" ? `, ${$("#dbr-grade-t").value} nm ${$("#dbr-grade").value} grades` : "";
+    let t = `# quarter-wave ${dd.name}${gr}\n# ${dbrSpec("first").name} / ${dbrSpec("second").name}, incident ${dbrSpec("incident").name}, exit ${dbrSpec("exit").name}\nwavelength_nm,R,T,phase_deg\n`;
     for (let i = 0; i < sp.wavelength.length; i++) t += `${sp.wavelength[i]},${sp.R[i]},${sp.T[i]},${sp.phase_deg[i]}\n`;
     t += `\npairs,R_at_lambda0\n` + D.R_vs_pairs.map((r, i) => `${i + 1},${r}`).join("\n") + "\n";
     download(`dbr_${$("#dbr-pairs").value}pairs.csv`, t);
   });
+}
+// The tab builds bare layers (material, composition, thickness). When they replace a mirror that is already in the
+// design, each new layer takes the other properties of the old layer with the same material and composition
+// (name, layer type, doping, absorption model, real-index-only, fixed index ...), so that the doping and free-carrier
+// absorption of the design's mirror are kept. Sections are matched in order (section 1 = old group touching the cavity).
+function dbrInherit(gs, oldGroups) {
+  const v = dbrView(); const olds = v.up ? oldGroups.slice().reverse() : oldGroups.slice();   // cavity outwards
+  const news = v.up ? gs.slice().reverse() : gs.slice();
+  const same = (a, b) => (a.material === "Generic" || a.index_mode === "fixed"
+    ? (b.material === "Generic" || b.index_mode === "fixed") && Math.abs((+a.n_real || 0) - (+b.n_real || 0)) < 1e-9
+    : a.material === b.material && Math.abs((+a.x || 0) - (+b.x || 0)) < 1e-9 && Math.abs((+a.y || 0) - (+b.y || 0)) < 1e-9);
+  const leaves = (g) => g.children.filter((c) => c.kind === "layer" && !c.grade);
+  const KEEP = ["kind", "material", "x", "y", "thickness", "thickness_unit", "grade", "_id"];
+  // λ0 and grading of each new section, cavity outwards, as set in the tab
+  const lams = [+$("#dbr-lam").value, ...dbrSecRows().map((r) => +$(".dbr-sl", r).value)];
+  const gsig = (gr) => (gr && gr.profile && gr.profile !== "none" && +gr.thickness_nm ? `${gr.profile}:${(+gr.thickness_nm).toFixed(3)}` : "");
+  const lamD = S.design.design_wavelength;
+  news.forEach((ng, i) => {
+    // a section left as it came from the design (same two layers in the same order, same λ0 and grading) keeps the
+    // design's own layers, thicknesses and graded layers; only its pair count is taken from the tab
+    const og = olds[i], pr = og && dbrPair(og);
+    if (pr) {
+      const kids = pr.kids;
+      if (ng.children.length === 2 && same(ng.children[0], kids[0]) && same(ng.children[1], kids[1])
+          && Math.abs(lams[i] - dbrBragg(pr, lamD)) < 1e-6 && gsig(ng.grading) === gsig(pr.grading)) {
+        const rep = ng.repeats; for (const k of Object.keys(ng)) delete ng[k];
+        Object.assign(ng, stripIds(og)); ng.repeats = rep; ng._kept = true;
+        return;
+      }
+    }
+    const pool = [olds[i], ...olds].filter(Boolean);
+    let hit = false;
+    ng.children.forEach((c, j) => {
+      let src = null;
+      for (const og of pool) { src = leaves(og).find((L) => same(c, L)); if (src) break; }
+      if (!src) return;
+      hit = true;
+      const cp = stripIds(src);
+      for (const k of Object.keys(cp)) if (!KEEP.includes(k)) c[k] = cp[k];
+    });
+    if (olds[i]) {
+      for (const k of ["apertured", "color", "marked"]) if (olds[i][k] !== undefined) ng[k] = olds[i][k];
+      if (hit && olds[i].name && i > 0) ng.name = olds[i].name;
+    }
+  });
+  const kept = gs.filter((g) => g._kept).length; gs.forEach((g) => delete g._kept);
+  return kept;
 }
 // Fill the DBR tab from the design: the mirror group for the chosen view (its two layers, pair count), the
 // cavity layer next to it and the exit medium, at λdesign. Used until the user edits the tab, and by "From design".
@@ -1277,7 +1338,8 @@ function dbrFromDesign(explicit = false) {
   });
   const gname = (x) => x.name || side + " DBR";
   const gtxt = pr.grading ? `${fmt(+pr.grading.thickness_nm, 4)} nm ${pr.grading.profile === "biparabolic" ? "bi-parabolic" : "linear"} grades` : "";
-  const det = [new RegExp(`\\b${g.repeats} pairs`).test(gname(g)) ? "" : `${g.repeats} pairs`, gtxt].filter(Boolean).join(", ");
+  const det = [new RegExp(`\\b${g.repeats} pairs`).test(gname(g)) ? "" : `${g.repeats} pairs`,
+    pr.grading && new RegExp(`\\b${fmt(+pr.grading.thickness_nm, 4)} nm`).test(gname(g)) ? "" : gtxt].filter(Boolean).join(", ");
   let msg = all.length > 1
     ? `Taken from the design's ${side} DBR, ${all.length} sections from the cavity outwards: ${all.map((x) => `<b>${subHTML(gname(x))}</b>`).join(", ")}${gtxt ? ` (section 1: ${gtxt})` : ""}.`
     : `Taken from the design's <b>${subHTML(gname(g))}</b>${det ? ` (${det})` : ""}.`;

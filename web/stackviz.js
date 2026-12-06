@@ -429,7 +429,7 @@ function dbrDesign() {
   const nsec = gs.length > 1 ? ` + ${gs.length - 1} more section${gs.length > 2 ? "s" : ""}` : "";
   return { name: `${$("#dbr-pairs").value}-pair DBR at ${$("#dbr-lam").value} nm${nsec}`, design_wavelength: +$("#dbr-lam").value,
     temperature: S.design?.temperature ?? 23, top: sp(v.up ? "exit" : "incident"), substrate: sp(v.up ? "incident" : "exit"), stack: gs,
-    notes: "Made with the DBR design tab" };
+    notes: "Made with the DBR Design tab" };
 }
 function dbrView() {
   const r = $("#dbr-role").value;
