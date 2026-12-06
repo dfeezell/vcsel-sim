@@ -130,16 +130,17 @@
    "index_mode": "model",
    "n_real": 3.5,
    "n_imag": 0,
-   "absorption": 0,
+   "absorption": 2000.0,
    "layer_type": "n-type",
    "doping": 3e+19,
-   "absorption_mode": "doping",
+   "absorption_mode": "manual",
    "sigma_fc": null,
    "fca_model": "",
    "apertured": false,
    "marked": false,
    "color": null,
-   "kind": "layer"
+   "kind": "layer",
+   "real_index_only": true
   },
   {
    "name": "p++ In0.53Ga0.47As (TJ)",
@@ -151,16 +152,17 @@
    "index_mode": "model",
    "n_real": 3.5,
    "n_imag": 0,
-   "absorption": 0,
+   "absorption": 10000.0,
    "layer_type": "p-type",
    "doping": 1e+20,
-   "absorption_mode": "doping",
+   "absorption_mode": "manual",
    "sigma_fc": null,
    "fca_model": "",
    "apertured": false,
    "marked": false,
    "color": null,
-   "kind": "layer"
+   "kind": "layer",
+   "real_index_only": true
   },
   {
    "name": "p++ In0.53Al0.16Ga0.31As (TJ)",
@@ -351,5 +353,5 @@
    ]
   }
  ],
- "notes": "Wafer-fused 1550 nm VCSEL after A. V. Babichev et al., \"Long-wavelength VCSELs with buried tunnel junction: design optimization,\" J. Phys. Photonics 7, 032001 (2025), Sec. 5.2.1: an InP cavity (about 2.5 lambda) fused between a GaAs/Al0.90Ga0.10As top DBR (21 pairs, output side) and a 35-pair GaAs/Al0.95Ga0.05As bottom DBR on GaAs. Both DBRs are undoped; current enters through intracavity contacts on the n-InP layers. Active region: ten 2.4 nm compressively strained In0.74Ga0.26As wells with 7 nm In0.53Al0.16Ga0.31As barriers centered on a standing-wave peak, and a 37 nm n++InGaAs/p++InGaAs/p++InAlGaAs buried tunnel junction (BTJ) centered on a standing-wave null, as in the 2023 MBE-grown wafer-fused device described in the review. The InGaAs TJ layers absorb at 1550 nm (band gap 0.75 eV); placing them on the null keeps their loss below 1 cm^-1. Well index is fixed at the InGaAsP model's real part (k = 0), so band-edge absorption in the wells is not counted as loss. The BTJ aperture (typically 5-8 um) is lateral and not modeled in 1D."
+ "notes": "Wafer-fused 1550 nm VCSEL after A. V. Babichev et al., \"Long-wavelength VCSELs with buried tunnel junction: design optimization,\" J. Phys. Photonics 7, 032001 (2025), Sec. 5.2.1: an InP cavity (about 2.5 lambda) fused between a GaAs/Al0.90Ga0.10As top DBR (21 pairs, output side) and a 35-pair GaAs/Al0.95Ga0.05As bottom DBR on GaAs. Both DBRs are undoped; current enters through intracavity contacts on the n-InP layers. Active region: ten 2.4 nm compressively strained In0.74Ga0.26As wells with 7 nm In0.53Al0.16Ga0.31As barriers centered on a standing-wave peak, and a 37 nm n++InGaAs/p++InGaAs/p++InAlGaAs buried tunnel junction (BTJ) centered on a standing-wave null, as in the 2023 MBE-grown wafer-fused device described in the review. The InGaAs TJ layers absorb at 1550 nm (band gap 0.75 eV). Their index is fixed at the InGaAsP model's real part (k = 0) and the loss is set by hand to account for band-edge absorption plus free-carrier absorption at ~1e20 cm^-3 doping: n++ InGaAs 2,000 cm^-1, p++ InGaAs 10,000 cm^-1 (estimates; heavily doped p-InGaAs intervalence-band absorption is large at 1550 nm), p++ InAlGaAs from the doping model (~2,250 cm^-1). Placing the TJ on the null keeps its added loss small. Well index is fixed at the InGaAsP model's real part (k = 0), so band-edge absorption in the wells is not counted as loss. The BTJ aperture (typically 5-8 um) is lateral and not modeled in 1D."
 }

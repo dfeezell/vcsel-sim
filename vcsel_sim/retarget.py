@@ -212,7 +212,8 @@ def absorption_check(structure: Structure, lam):
             return
         m = materials.MATERIALS.get(L.material, {})
         vr = m.get("valid_nm")
-        key = (L.material, round(float(L.x or 0), 4), round(float(L.y or 0), 4), L.is_active, where)
+        a_set = float(L.absorption or 0) if getattr(L, "absorption_mode", "manual") == "manual" else 0.0
+        key = (L.material, round(float(L.x or 0), 4), round(float(L.y or 0), 4), L.is_active, where, a_set)
         if key in seen:
             return
         seen.add(key)
@@ -251,6 +252,11 @@ def absorption_check(structure: Structure, lam):
             if k > 1e-5 and not L.real_index_only:
                 why = (f"The {m.get('label', L.material)} model gives k = {k:.3g} here (α ≈ {4e7 * np.pi * k / lam:.3g} cm⁻¹), "
                        "an approximate above-gap absorption; check it against measured data.")
+            elif a_set >= 1000:
+                out.append({"level": "info", "layer": L.name, "msg":
+                            f"{what} absorbs: photon energy {E:.3f} eV ≥ its gap {Eg:.3f} eV (λg = {lg:.0f} nm). "
+                            f"Band-to-band absorption is not in this index model; the α = {a_set:g} cm⁻¹ you set stands in for it."})
+                return
             else:
                 why = "Band-to-band absorption is not in this index model (k = 0), so the result would be optimistic."
             out.append({"level": "error", "layer": L.name, "msg":
