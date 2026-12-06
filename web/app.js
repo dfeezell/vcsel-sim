@@ -931,7 +931,7 @@ function plotRefl() {
     // stopband where the side lobes stay low; 1 − R and T plots lower left
     legend: { x: 0.01, xanchor: "left", y: mode === "loss" || mode === "T" || mode === "logR" ? 0.02 : 0.98, yanchor: mode === "loss" || mode === "T" || mode === "logR" ? "bottom" : "top",
       bgcolor: "rgba(255,255,255,0.88)", bordercolor: "#ced4da", borderwidth: 1, font: { size: 11.5 },
-      title: { text: wrapLegend(`${esc(S.design.name || "Design")}, λ<sub>design</sub> = ${R.design_wavelength} nm`), font: { size: 11.5 } } },
+      title: { text: wrapLegend(`${subHTML(S.design.name || "Design")}, λ<sub>design</sub> = ${R.design_wavelength} nm`), font: { size: 11.5 } } },
     shapes: [{ type: "line", x0: R.design_wavelength, x1: R.design_wavelength, yref: "paper", y0: 0, y1: 1, line: { color: "#868e96", width: 1, dash: "dash" } }],
     // spectra that could not be computed: say why right on the plot, not only in the table below
     annotations: errs.map((e, i) => ({ xref: "paper", yref: "paper", x: 0.5, y: 0.5 - i * 0.16, showarrow: false, align: "center", width: 520,
@@ -1025,7 +1025,7 @@ function cavityRows(C, showV) {
   if (P.L !== undefined) h += row("L using phase penetration depths", P.L, "nm", `check: ½|dφ/dβ| of the computed mirror reflection with β = 2πn<sub>cav</sub>/λ, measured in the cavity layer next to each mirror (top ${fmt(P.L_eff_top, 5)}, bottom ${fmt(P.L_eff_bottom, 5)} nm); Γ = ${fmt(P.confinement, 5)}. For an ideal quarter-wave mirror next to its high-index layer this equals A7.25 × n̄/n<sub>cav</sub>`);
   h += `<tr class="sec"><td colspan="${span}">DBR penetration depths at λ<sub>las</sub></td></tr>`;
   h += `<tr><td colspan="${span}" style="padding:0 0 6px"><table class="t"><thead><tr><th>Mirror</th><th class="r">periods m</th><th class="r">Λ (nm)</th><th class="r">n<sub>1</sub> / n<sub>2</sub></th><th class="r">r</th><th class="r">m<sub>eff</sub></th><th class="r">κ (cm⁻¹)</th><th class="r">L<sub>eff</sub> A7.25</th><th class="r">tanh(2mr)/2κ</th><th class="r">Λ/4r</th><th class="r">λ/4Δn</th><th class="r">phase ½|dφ/dβ|</th></tr></thead><tbody>${
-    [C.top, C.bottom].map((m) => `<tr><td>${esc(m.name)}${m.cavity_side_high ? ' <span class="badge">high-index layer next to cavity counted in L<sub>cav</sub></span>' : ""}${m.layers_per_period !== 2 ? ` <span class="badge">${m.layers_per_period} layers/period: n<sub>1</sub>, n<sub>2</sub> = min, max</span>` : ""}</td><td class="n">${m.periods}</td><td class="n">${fmt(m.period_nm, 6)}</td><td class="n">${fmt(m.n_low, 5)} / ${fmt(m.n_high, 5)}</td><td class="n">${fmt(m.r, 5)}</td><td class="n">${fmt(m.m_eff, 5)}</td><td class="n">${fmt(m.kappa_cm, 5)}</td><td class="n"><b>${fmt(m.L_eff, 5)}</b></td><td class="n">${fmt(m.L_eff_tanh, 5)}</td><td class="n">${fmt(m.L_eff_long, 5)}</td><td class="n">${fmt(m.L_eff_lambda, 5)}</td><td class="n">${fmt(m.L_eff_phase, 5)}</td></tr>`).join("")}</tbody></table></td></tr>`;
+    [C.top, C.bottom].map((m) => `<tr><td>${subHTML(m.name)}${m.cavity_side_high ? ' <span class="badge">high-index layer next to cavity counted in L<sub>cav</sub></span>' : ""}${m.layers_per_period !== 2 ? ` <span class="badge">${m.layers_per_period} layers/period: n<sub>1</sub>, n<sub>2</sub> = min, max</span>` : ""}</td><td class="n">${m.periods}</td><td class="n">${fmt(m.period_nm, 6)}</td><td class="n">${fmt(m.n_low, 5)} / ${fmt(m.n_high, 5)}</td><td class="n">${fmt(m.r, 5)}</td><td class="n">${fmt(m.m_eff, 5)}</td><td class="n">${fmt(m.kappa_cm, 5)}</td><td class="n"><b>${fmt(m.L_eff, 5)}</b></td><td class="n">${fmt(m.L_eff_tanh, 5)}</td><td class="n">${fmt(m.L_eff_long, 5)}</td><td class="n">${fmt(m.L_eff_lambda, 5)}</td><td class="n">${fmt(m.L_eff_phase, 5)}</td></tr>`).join("")}</tbody></table></td></tr>`;
   return h;
 }
 function renderResults() {
@@ -1244,7 +1244,7 @@ function dbrFromDesign(explicit = false) {
   const bad = all.find((g, i) => !prs[i]);
   if (!all.length || bad) {
     const why = !all.length ? `The design has no group with role ${v.up ? "Top" : "Bottom"} DBR`
-      : `The design's ${esc(bad.name || side + " DBR")} is not a two-layer pair (${bad.children.length} items)`;
+      : `The design's ${subHTML(bad.name || side + " DBR")} is not a two-layer pair (${bad.children.length} items)`;
     if (explicit) toast(`${why}, so there is nothing to copy (mark the mirror group's role as ${v.up ? "Top" : "Bottom"} DBR).`, true);
     dbrSrc(`${why}, so the settings below are <b>not</b> taken from this design.`);
     return false;
@@ -1276,8 +1276,8 @@ function dbrFromDesign(explicit = false) {
   const gtxt = pr.grading ? `${fmt(+pr.grading.thickness_nm, 4)} nm ${pr.grading.profile === "biparabolic" ? "bi-parabolic" : "linear"} grades` : "";
   const det = [new RegExp(`\\b${g.repeats} pairs`).test(gname(g)) ? "" : `${g.repeats} pairs`, gtxt].filter(Boolean).join(", ");
   let msg = all.length > 1
-    ? `Taken from the design's ${side} DBR, ${all.length} sections from the cavity outwards: ${all.map((x) => `<b>${esc(gname(x))}</b>`).join(", ")}${gtxt ? ` (${gtxt})` : ""}.`
-    : `Taken from the design's <b>${esc(gname(g))}</b>${det ? ` (${det})` : ""}.`;
+    ? `Taken from the design's ${side} DBR, ${all.length} sections from the cavity outwards: ${all.map((x) => `<b>${subHTML(gname(x))}</b>`).join(", ")}${gtxt ? ` (${gtxt})` : ""}.`
+    : `Taken from the design's <b>${subHTML(gname(g))}</b>${det ? ` (${det})` : ""}.`;
   if (prs.some((p) => p.grading && p.grading.layers))
     msg += ` Its grades are graded layers with their own thicknesses; here they are drawn as interface grades with the Bragg period kept, so R is a close approximation.`;
   if (prs.some((p) => JSON.stringify(p.grading && [p.grading.profile, +p.grading.thickness_nm]) !== JSON.stringify(pr.grading && [pr.grading.profile, +pr.grading.thickness_nm])))
