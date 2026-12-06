@@ -10,7 +10,7 @@ import math
 
 import numpy as np
 
-from . import materials, laser, tmm, vrt, export, templates, cavity, fca, retarget as _rt
+from . import materials, laser, tmm, vrt, export, templates, cavity, fca, gain, retarget as _rt
 from .structure import Structure
 
 
@@ -105,6 +105,10 @@ def fail(e):
 
 
 # ---------------------------------------------------------------------------
+def gain_catalog():
+    return ok({"curves": gain.catalog()})
+
+
 def material_catalog():
     try:
         return ok({"materials": materials.catalog()})
@@ -149,6 +153,11 @@ def run_analysis(design_json, options_json="{}"):
             warns.append("The threshold gain is negative: the structure has net gain without pumping the wells "
                          "(a passive layer with negative absorption?). Efficiencies and losses are not meaningful.")
         res["warnings"] = warns
+        if (s.active_region or {}).get("enabled"):
+            try:
+                res["active_model"] = gain.report(s, a)
+            except Exception as e:                   # the optical results stand on their own
+                res["active_model"] = {"error": str(e)}
         try:
             res["cavity"] = cavity.cavity_report(laser.Model(s), a)
         except Exception as e:                       # never let the extra report break the analysis

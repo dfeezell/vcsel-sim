@@ -347,6 +347,8 @@ class Structure:
                                                            layer_type="n-type"))
     stack: List[Union[Layer, Group]] = field(default_factory=list)   # top -> bottom
     notes: str = ""
+    # optional active-region model settings (gain curve, aperture, modulation); empty = not used
+    active_region: dict = field(default_factory=dict)
 
     # ---- expansion ----------------------------------------------------
     def flatten(self) -> List[FlatLayer]:
@@ -388,14 +390,16 @@ class Structure:
         return {"format": "vcsel-sim", "version": 1, "name": self.name,
                 "design_wavelength": self.design_wavelength, "temperature": self.temperature,
                 "top": self.top.to_dict(), "substrate": self.substrate.to_dict(),
-                "stack": [i.to_dict() for i in self.stack], "notes": self.notes}
+                "stack": [i.to_dict() for i in self.stack], "notes": self.notes,
+                **({"active_region": self.active_region} if self.active_region else {})}
 
     @staticmethod
     def from_dict(d):
         return Structure(name=d.get("name", "Untitled"), design_wavelength=float(d.get("design_wavelength", 980)),
                          temperature=float(d.get("temperature", 23.0)),
                          top=Layer.from_dict(d["top"]), substrate=Layer.from_dict(d["substrate"]),
-                         stack=[item_from_dict(i) for i in d.get("stack", [])], notes=d.get("notes", ""))
+                         stack=[item_from_dict(i) for i in d.get("stack", [])], notes=d.get("notes", ""),
+                         active_region=dict(d.get("active_region") or {}))
 
     def copy(self):
         return copy.deepcopy(self)
