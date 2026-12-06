@@ -356,7 +356,14 @@ def test_confinement_weighting_option():
     a = laser.analyze(s)                                       # dispersive default
     b = laser.analyze(s, confinement_model="nondispersive")
     assert abs(a.threshold_gain - b.threshold_gain) < 1e-9 and abs(b.confinement - 0.031323) < 1e-5
-    assert abs(a.confinement / b.confinement - 1.038) < 0.002
+    assert abs(b.confinement / a.confinement - 1.120) < 0.002              # wells non-dispersive (n_g = n)
+    # the wells' n_g is n (the bulk model is singular at its gap); passive layers keep their dispersion
+    from vcsel_sim import api
+    import json, pathlib
+    d = (pathlib.Path(__file__).parent.parent / "examples" / "gan_450nm_vcsel.vcsel.json").read_text()
+    r = json.loads(api.run_analysis(d))["results"]
+    rn = json.loads(api.run_analysis(d, json.dumps({"confinement_model": "nondispersive"})))["results"]
+    assert 1.0 < rn["confinement"] / r["confinement"] < 1.3
 
 
 def test_design_checks():

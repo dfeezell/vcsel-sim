@@ -516,6 +516,9 @@ def analyze(structure: Structure, lam_guess=None, g_guess=None, normalize="botto
     n_p = np.array([np.real(x[0]) for x in model.indices(lam + dl, g)])[inner]
     n_m = np.array([np.real(x[0]) for x in model.indices(lam - dl, g)])[inner]
     n_g = nl.real - lam * (n_p - n_m) / (2 * dl)
+    # Active layers: the bulk model's dispersion at or near its band edge is not the quantum well's (that is set
+    # by the gain spectrum, which is not modeled), so the wells are taken as non-dispersive (n_g = n).
+    n_g = np.where(act, nl.real, n_g)
     # Confinement factor = share of the mode's stored energy in the active layers. "dispersive" (default) uses
     # the energy density n n_g |E|^2, consistent with the photon lifetime and with dN/dt = Gamma v_g g N;
     # "nondispersive" uses eps|E|^2 = n^2|E|^2 (the common textbook form, which ignores dispersion).

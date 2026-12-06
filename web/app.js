@@ -979,7 +979,7 @@ const RES = [
   ["Confinement", [
     ["active_thickness", "Active thickness L<sub>a</sub>", "nm", "sum of active layers", "active thickness (nm)"],
     ["enhancement", "Gain enhancement Γ<sub>enh</sub>", "", "⟨|E|²⟩ over active ÷ local standing-wave mean", "gain enhancement"],
-    ["confinement", "Confinement Γ (energy-weighted)", "", "share of the stored energy in the active layers: ∫<sub>a</sub> n n<sub>g</sub>|E|² ÷ ∫<sub>stack</sub> n n<sub>g</sub>|E|² (dispersive, default) or the same with n² (Γ weighting option above); the course-notes Γ = Γ<sub>enh</sub>L<sub>a</sub>/L is further up"],
+    ["confinement", "Confinement Γ (energy-weighted)", "", "share of the stored energy in the active layers: ∫<sub>a</sub> n n<sub>g</sub>|E|² ÷ ∫<sub>stack</sub> n n<sub>g</sub>|E|² (dispersive, default; wells taken as n<sub>g</sub> = n) or the same with n² (Γ weighting option above); the course-notes Γ = Γ<sub>enh</sub>L<sub>a</sub>/L is further up"],
     ["effective_length", "Energy length L<sub>E</sub> = Γ<sub>enh</sub>L<sub>a</sub>/Γ", "nm", "the length that makes Γ = Γ<sub>enh</sub>L<sub>a</sub>/L exact with the energy-weighted Γ; the per-length losses below use it. Not the Coldren effective cavity length (Mirrors section)"],
     ["@L_cav_between", "Cavity length (between the DBRs)", "nm", "physical thickness of all layers between the Top DBR and Bottom DBR groups"],
     ["@cavity_optical_waves", "Cavity optical thickness", "λ", "Σ n d / λ<sub>las</sub> over the layers between the DBR groups (1 = one-wavelength cavity)"]]],
