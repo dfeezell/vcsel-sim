@@ -9,7 +9,7 @@ const path = require('path');
   await p.pdf({
     path: out, format: 'Letter', printBackground: true, preferCSSPageSize: true, displayHeaderFooter: true,
     headerTemplate: '<div></div>',
-    footerTemplate: '<div style="width:100%;font:8px Arial,sans-serif;color:#777;padding:0 0.85in;display:flex;justify-content:space-between"><span>VCSEL Simulator user manual (draft)</span><span><span class="pageNumber"></span> / <span class="totalPages"></span></span></div>',
+    footerTemplate: '<div style="width:100%;font:8px Arial,sans-serif;color:#777;padding:0 0.85in;display:flex;justify-content:space-between"><span>GAMMA-VCSEL user manual (draft)</span><span><span class="pageNumber"></span> / <span class="totalPages"></span></span></div>',
   });
   await b.close();
 })();

@@ -1,4 +1,4 @@
-# VCSEL Simulator
+# GAMMA-VCSEL
 
 A browser-based design tool for vertical-cavity surface-emitting lasers (VCSELs), built as a modern
 replacement for the old *Vertical* program. Build a layer stack, and it computes the threshold gain,

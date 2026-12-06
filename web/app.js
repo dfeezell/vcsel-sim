@@ -1,4 +1,4 @@
-/* VCSEL Simulator — browser front end.
+/* GAMMA-VCSEL — browser front end.
  * The physics runs in Python (package vcsel_sim) inside Pyodide; this file is the GUI:
  * stack editor, property forms, plots (Plotly), exports.
  */

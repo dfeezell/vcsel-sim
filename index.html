@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>VCSEL Simulator</title>
+<title>GAMMA-VCSEL</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="description" content="Browser-based 1D transfer-matrix VCSEL design tool: layer stacks, threshold gain, standing-wave field, mirror reflectance.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="web/app.css?v=3.78">
+<link rel="stylesheet" href="web/app.css?v=3.79">
 <script src="https://cdn.jsdelivr.net/npm/plotly.js-dist-min@2.35.2/plotly.min.js"></script>
 <script src="https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js"></script>
 </head>
@@ -28,7 +28,7 @@
       <path d="M16 0 L16 3" stroke="var(--active)" stroke-width="2"/>
     </svg>
     <div>
-      <div class="title">VCSEL Simulator</div>
+      <div class="title">GAMMA-VCSEL</div>
       <div class="subtitle">1D transfer-matrix design tool</div>
     </div>
   </div>
@@ -76,7 +76,7 @@
         <button data-act="csv-inputs">Inputs (design JSON)</button>
       </div>
     </div>
-    <a class="btn" id="btn-manual" href="docs/VCSEL_Simulator_Manual.pdf" target="_blank" rel="noopener" title="Full user manual: operation, physics, assumptions and limitations (PDF, opens in a new tab)">Manual<span class="lng"> (PDF)</span></a>
+    <a class="btn" id="btn-manual" href="docs/GAMMA-VCSEL_Manual.pdf" target="_blank" rel="noopener" title="Full user manual: operation, physics, assumptions and limitations (PDF, opens in a new tab)">Manual<span class="lng"> (PDF)</span></a>
     <button class="btn" id="btn-undo" title="Undo the last change to the design (Ctrl+Z)" disabled>↶<span class="lng"> Undo</span></button>
     <button class="btn" id="btn-redo" title="Redo (Ctrl+Y or Ctrl+Shift+Z)" disabled>↷<span class="lng"> Redo</span></button>
     <label class="lam"><span>λ<sub>design</sub></span>
@@ -309,11 +309,11 @@
 </dialog>
 <div id="toast" class="toast"></div>
 
-<script src="web/about.js?v=3.78"></script>
-<script src="web/stackviz.js?v=3.78"></script>
-<script src="web/app.js?v=3.78"></script>
-<script src="web/editor.js?v=3.78"></script>
-<script src="web/sweep.js?v=3.78"></script>
-<script src="web/retarget.js?v=3.78"></script>
+<script src="web/about.js?v=3.79"></script>
+<script src="web/stackviz.js?v=3.79"></script>
+<script src="web/app.js?v=3.79"></script>
+<script src="web/editor.js?v=3.79"></script>
+<script src="web/sweep.js?v=3.79"></script>
+<script src="web/retarget.js?v=3.79"></script>
 </body>
 </html>

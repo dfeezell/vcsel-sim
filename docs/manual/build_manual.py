@@ -1,7 +1,7 @@
 """Build the user manual PDF: python docs/manual/build_manual.py
 
 Fills the material table from the engine's catalog into manual.html and prints it to
-docs/VCSEL_Simulator_Manual.pdf with headless Chromium (needs node + playwright).
+docs/GAMMA-VCSEL_Manual.pdf with headless Chromium (needs node + playwright).
 Rebuild whenever a feature or material changes, and commit the PDF with the change."""
 import re
 import datetime
@@ -43,7 +43,7 @@ def main():
     out = fix_superscripts(out)
     tmp = os.path.join(HERE, "_build.html")
     open(tmp, "w", encoding="utf-8").write(out)
-    pdf = os.path.join(ROOT, "docs", "VCSEL_Simulator_Manual.pdf")
+    pdf = os.path.join(ROOT, "docs", "GAMMA-VCSEL_Manual.pdf")
     subprocess.run(["node", os.path.join(HERE, "render_pdf.js"), tmp, pdf], check=True)
     os.remove(tmp)
     print("wrote", pdf)
