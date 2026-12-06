@@ -3,6 +3,7 @@
 Fills the material table from the engine's catalog into manual.html and prints it to
 docs/VCSEL_Simulator_Manual.pdf with headless Chromium (needs node + playwright).
 Rebuild whenever a feature or material changes, and commit the PDF with the change."""
+import re
 import datetime
 import html
 import os
@@ -25,9 +26,21 @@ def materials_table():
             "<th style='width:12%'>Composition</th><th>Model / reference</th></tr>" + "".join(rows) + "</table>")
 
 
+SUP = dict(zip("⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺", "0123456789−+"))
+SUP_RUN = re.compile("[⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺]*[⁰⁴⁵⁶⁷⁸⁹⁻⁺][⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺]*")
+
+
+def fix_superscripts(html):
+    """Unicode superscripts such as ⁻⁴ are missing from the body font, so the PDF falls back to another
+    font for them and they look out of place. Turn any run that contains one into <sup>…</sup>; plain
+    ² and ³ (as in |E|²) are in the font and stay as they are."""
+    return SUP_RUN.sub(lambda m: "<sup>" + "".join(SUP[c] for c in m.group(0)) + "</sup>", html)
+
+
 def main():
     src = open(os.path.join(HERE, "manual.html"), encoding="utf-8").read()
     out = src.replace("{{MATERIALS_TABLE}}", materials_table()).replace("{{DATE}}", datetime.date.today().isoformat())
+    out = fix_superscripts(out)
     tmp = os.path.join(HERE, "_build.html")
     open(tmp, "w", encoding="utf-8").write(out)
     pdf = os.path.join(ROOT, "docs", "VCSEL_Simulator_Manual.pdf")
