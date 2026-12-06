@@ -1126,7 +1126,8 @@ function initDbrTab() {
     dbrSyncX(w);
   });
   ["#dbr-lam", "#dbr-pairs", "#dbr-min", "#dbr-max", "#dbr-thr", "#dbr-grade", "#dbr-grade-t"].forEach((sel) => $(sel).addEventListener("change", busy(() => runDbr(), "Designing the DBR…")));
-  $("#tab-dbr").addEventListener("change", (e) => { if (e.isTrusted && e.target.closest(".dbr-medium, #dbr-lam, #dbr-pairs, #dbr-grade, #dbr-grade-t")) { S.dbrAuto = false; dbrSrc("Edited by hand. <b>From design</b> copies the design's own mirror again."); } }, true);
+  $("#tab-dbr").addEventListener("change", (e) => { if (e.isTrusted && e.target.closest(".dbr-medium, .dbr-sec, #dbr-lam, #dbr-pairs, #dbr-grade, #dbr-grade-t")) { S.dbrAuto = false; dbrSrc("Edited by hand. <b>From design</b> copies the design's own mirror again."); } }, true);
+  $("#btn-dbr-addsec").addEventListener("click", () => { S.dbrAuto = false; dbrSrc("Edited by hand. <b>From design</b> copies the design's own mirror again."); dbrAddSection(); });
   $("#btn-dbr-fromdesign").addEventListener("click", busy(() => { if (dbrFromDesign(true)) runDbr(); }, "Designing the DBR…"));
   $("#dbr-pairs-mode").addEventListener("change", plotDbr);
   $("#dbr-role").addEventListener("change", () => { dbrRoleLabels(); if (S.dbrAuto !== false && dbrFromDesign()) withBusy(() => runDbr()); else renderDbrStructure(); });
@@ -1143,20 +1144,30 @@ function initDbrTab() {
   $("#btn-dbr-insert").addEventListener("click", () => {
     if (!S.dbr) runDbr();
     if (!S.dbr) return;
-    const g = dbrDesign().stack[0];                         // oriented as drawn: the 1st layer touches the cavity
+    const gs = dbrDesign().stack;                          // oriented as drawn: section 1's 1st layer touches the cavity
+    const g = gs.find((x) => !/ section \d+$/.test(x.name)) || gs[0];
     let what = "Inserted";
-    if (g.role === "none") stackAction("insert", g);
+    if (g.role === "none") { if (gs.length > 1) { toast("A stand-alone mirror with several sections cannot be inserted; use Save as design.", true); return; } stackAction("insert", g); }
     else {
-      // a mirror with a role goes where that mirror belongs: replace the existing one, else at the end of the stack
-      const st = S.design.stack; const i = st.findIndex((it) => it.kind === "group" && it.role === g.role);
-      tagIds([g]);
-      if (i >= 0) { g.name = st[i].name || g.name; st.splice(i, 1, g); S.sel = ["stack", i]; what = "Replaced the " + (g.role === "bottom_dbr" ? "bottom" : "top") + " DBR with"; }
-      else if (g.role === "bottom_dbr") { st.push(g); S.sel = ["stack", st.length - 1]; }
-      else { st.unshift(g); S.sel = ["stack", 0]; }
+      // a mirror with a role goes where that mirror belongs: replace all of its existing sections (top-level groups
+      // with that role) with the new ones, else at the end of the stack (bottom DBR) or the start (top DBR)
+      const st = S.design.stack;
+      const old = st.map((it, i) => (it.kind === "group" && it.role === g.role ? i : -1)).filter((i) => i >= 0);
+      tagIds(gs);
+      if (old.length) {
+        const keep = st[old.find((i) => !/ section \d+$/.test(st[i].name || "")) ?? old[0]].name;
+        if (keep && !/ section \d+$/.test(keep)) g.name = keep;
+        const at = old[0]; for (const i of old.slice().reverse()) st.splice(i, 1);
+        st.splice(at, 0, ...gs); S.sel = ["stack", at + gs.indexOf(g)];
+        what = "Replaced the " + (g.role === "bottom_dbr" ? "bottom" : "top") + " DBR" + (old.length > 1 ? ` (${old.length} sections)` : "") + " with";
+      }
+      else if (g.role === "bottom_dbr") { st.push(...gs); S.sel = ["stack", st.length - gs.length]; }
+      else { st.unshift(...gs); S.sel = ["stack", gs.indexOf(g)]; }
       changed();
     }
-    const note = +$("#dbr-lam").value !== S.design.design_wavelength ? ` (layers are in waves, so in the stack they are quarter-wave at λdesign = ${S.design.design_wavelength} nm)` : "";
-    toast(`${what} ${g.name}: ${g.repeats} pairs${note}. Undo (Ctrl+Z) restores the previous stack.`, false, 6000);
+    const note = +$("#dbr-lam").value !== S.design.design_wavelength ? ` (section 1 is in waves, so in the stack it is quarter-wave at λdesign = ${S.design.design_wavelength} nm)` : "";
+    const more = gs.length > 1 ? ` + ${gs.filter((x) => x !== g).map((x) => x.repeats).join(" + ")} pairs in ${gs.length - 1} more section${gs.length > 2 ? "s" : ""}` : "";
+    toast(`${what} ${g.name}: ${g.repeats} pairs${more}${note}. Undo (Ctrl+Z) restores the previous stack.`, false, 7000);
   });
   $("#btn-dbr-csv").addEventListener("click", () => {
     if (!S.dbr) return;
@@ -1206,46 +1217,71 @@ function dbrGroups(items, role, out = []) {
   return out;
 }
 function dbrSrc(html) { const e = $("#dbr-src"); if (e) e.innerHTML = html; }
+// Bragg wavelength of one period (2 Σ n d at that wavelength, iterated for dispersion); graded layers count with
+// the mean index of the two layers they join
+function dbrBragg(pr, lamD) {
+  const T = S.design?.temperature ?? 23;
+  const nOf = (L, lam) => {
+    if (L.index_mode === "fixed" || L.material === "Generic") return +L.n_real || 3;
+    try { return call("material_index", L.material, +L.x || 0, +L.y || 0, lam, lam, 1, T).n[0]; } catch (_) { return NaN; }
+  };
+  const [a, b] = pr.kids; let lam = lamD;
+  for (let it = 0; it < 3; it++) {
+    const na = nOf(a, lam), nb = nOf(b, lam);
+    const d = (L, n) => ((L.thickness_unit || "nm") === "waves" ? (+L.thickness * lamD) / nOf(L, lamD) : +L.thickness) * n;
+    let opt = d(a, na) + d(b, nb);
+    if (pr.grading && pr.grading.layers) opt += 2 * pr.grading.thickness_nm * (na + nb) / 2;
+    const next = 2 * opt; if (!Number.isFinite(next)) return lamD; lam = next;
+  }
+  return Math.abs(lam - lamD) < 0.5 ? lamD : +lam.toFixed(1);
+}
 function dbrFromDesign(explicit = false) {
   if (!S.design) return false;
   const v = dbrView(); const role = v.up ? "top_dbr" : "bottom_dbr", side = v.up ? "top" : "bottom";
-  const all = dbrGroups(S.design.stack, role);
-  // a mirror made of several sections (e.g. a few low-contrast pairs next to the cavity, then the main mirror):
-  // show the main section (most pairs), seen from the cavity layer next to the whole mirror
-  const g = all.length ? all.reduce((a, b) => ((b.repeats | 0) > (a.repeats | 0) ? b : a)) : null;
-  const near = all.length ? (v.up ? all[all.length - 1] : all[0]) : null;
-  const pr = g ? dbrPair(g) : null;
-  if (!pr) {
-    const why = !g ? `The design has no group with role ${v.up ? "Top" : "Bottom"} DBR`
-      : `The design's ${esc(g.name || side + " DBR")} is not a two-layer pair (${g.children.length} items)`;
+  // the mirror's sections in order from the cavity outwards (a top DBR's last group touches the cavity)
+  const all = dbrGroups(S.design.stack, role); if (v.up) all.reverse();
+  const prs = all.map(dbrPair);
+  const bad = all.find((g, i) => !prs[i]);
+  if (!all.length || bad) {
+    const why = !all.length ? `The design has no group with role ${v.up ? "Top" : "Bottom"} DBR`
+      : `The design's ${esc(bad.name || side + " DBR")} is not a two-layer pair (${bad.children.length} items)`;
     if (explicit) toast(`${why}, so there is nothing to copy (mark the mirror group's role as ${v.up ? "Top" : "Bottom"} DBR).`, true);
     dbrSrc(`${why}, so the settings below are <b>not</b> taken from this design.`);
     return false;
   }
+  const g = all[0], pr = prs[0];
   const leaves = dbrLeaves(S.design.stack);
-  const idx = leaves.map((x, i) => (x.g === near ? i : -1)).filter((i) => i >= 0);
+  const idx = leaves.map((x, i) => (x.g === g ? i : -1)).filter((i) => i >= 0);
   // 1st layer = the one that touches the cavity: the top child of a bottom DBR, the bottom child of a top DBR
-  const [first, second] = v.up ? [pr.kids[1], pr.kids[0]] : [pr.kids[0], pr.kids[1]];
+  const orient = (p) => (v.up ? [p.kids[1], p.kids[0]] : [p.kids[0], p.kids[1]]);
+  const [first, second] = orient(pr);
   const cav = v.up ? leaves[idx[idx.length - 1] + 1]?.L : leaves[idx[0] - 1]?.L;
   const inc = v.cavity ? cav : (v.up ? S.design.substrate : S.design.top);
   const ext = v.up ? S.design.top : S.design.substrate;
   dbrSetMedium("first", first); dbrSetMedium("second", second); dbrSetMedium("incident", inc || first); dbrSetMedium("exit", ext);
   const lam = S.design.design_wavelength;
-  $("#dbr-lam").value = lam; $("#dbr-lam").dataset.good = lam;
+  $("#dbr-lam").value = dbrBragg(pr, lam); $("#dbr-lam").dataset.good = $("#dbr-lam").value;
   $("#dbr-pairs").value = Math.min(Math.max(1, g.repeats | 0), DBR_MAX_PAIRS); $("#dbr-pairs").dataset.good = $("#dbr-pairs").value;
   $("#dbr-min").value = Math.round(lam * 0.8); $("#dbr-max").value = Math.round(lam * 1.2);
   $("#dbr-min").dataset.good = $("#dbr-min").value; $("#dbr-max").dataset.good = $("#dbr-max").value;
   $("#dbr-grade").value = pr.grading ? pr.grading.profile : "none";
   if (pr.grading) $("#dbr-grade-t").value = fmt(+pr.grading.thickness_nm, 4);
   $("#dbr-grade-t").disabled = !pr.grading;
-  const gname = g.name || side + " DBR";
-  const det = [new RegExp(`\\b${g.repeats} pairs`).test(gname) ? "" : `${g.repeats} pairs`,
-    pr.grading ? `${fmt(+pr.grading.thickness_nm, 4)} nm ${pr.grading.profile === "biparabolic" ? "bi-parabolic" : "linear"} grades` : ""].filter(Boolean).join(", ");
-  let msg = `Taken from the design's <b>${esc(gname)}</b>${det ? ` (${det})` : ""}.`;
-  if (pr.grading && pr.grading.layers)
+  dbrSecRows().forEach((r) => r.remove());
+  all.slice(1).forEach((gk, i) => {
+    const [a, b] = orient(prs[i + 1]);
+    dbrAddSection({ first: a, second: b, pairs: Math.min(Math.max(1, gk.repeats | 0), DBR_MAX_PAIRS), lambda0: dbrBragg(prs[i + 1], lam) }, false);
+  });
+  const gname = (x) => x.name || side + " DBR";
+  const gtxt = pr.grading ? `${fmt(+pr.grading.thickness_nm, 4)} nm ${pr.grading.profile === "biparabolic" ? "bi-parabolic" : "linear"} grades` : "";
+  const det = [new RegExp(`\\b${g.repeats} pairs`).test(gname(g)) ? "" : `${g.repeats} pairs`, gtxt].filter(Boolean).join(", ");
+  let msg = all.length > 1
+    ? `Taken from the design's ${side} DBR, ${all.length} sections from the cavity outwards: ${all.map((x) => `<b>${esc(gname(x))}</b>`).join(", ")}${gtxt ? ` (${gtxt})` : ""}.`
+    : `Taken from the design's <b>${esc(gname(g))}</b>${det ? ` (${det})` : ""}.`;
+  if (prs.some((p) => p.grading && p.grading.layers))
     msg += ` Its grades are graded layers with their own thicknesses; here they are drawn as interface grades with the Bragg period kept, so R is a close approximation.`;
-  if (all.length > 1)
-    msg += ` The ${side} DBR has ${all.length} sections (${all.map((x) => x.repeats + " pairs").join(" + ")}); this tab shows the main one (${g.repeats} pairs) as if it touched the cavity. The Reflectance tab shows the whole mirror.`;
+  if (prs.some((p) => JSON.stringify(p.grading && [p.grading.profile, +p.grading.thickness_nm]) !== JSON.stringify(pr.grading && [pr.grading.profile, +pr.grading.thickness_nm])))
+    msg += ` The sections are graded differently; the tab uses the grading of the section next to the cavity for all of them.`;
   dbrSrc(msg);
   S.dbrAuto = true;
   return true;
@@ -1285,6 +1321,42 @@ function dbrSpec(k) {
   const lbl = matFormula(mat, v, yv) || (m && m.label) || mat;
   return { material: mat, x: v, y: yv, name: lbl };
 }
+// Further mirror sections (2, 3, ...), each a row with its own two layers, pairs and λ0. Section 1 is the main
+// set of inputs above; section 2 follows it, away from the incident medium, and so on.
+const MED_HTML = (k, lbl) => `<span class="dbr-medium" data-k="${k}"><b>${lbl}</b> <select class="dbr-mat"></select> <span class="dbr-xl">x =</span><input type="number" class="dbr-x" step="0.01"><span class="dbr-yl">y =</span><input type="number" class="dbr-y" step="0.01" value="0"></span>`;
+function dbrSecRows() { return $$("#dbr-sections .dbr-sec"); }
+function dbrAddSection(sec, run = true) {
+  const host = $("#dbr-sections"); const n = dbrSecRows().length + 2;
+  const id = "s" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const row = document.createElement("div"); row.className = "plot-opts dbr-sec"; row.dataset.id = id;
+  row.innerHTML = `<b class="dbr-secn">Section ${n}</b> ${MED_HTML(id + "a", "1st")} ${MED_HTML(id + "b", "2nd")}
+    <label>Pairs <input type="number" class="dbr-sp" min="1" max="500" step="1" style="width:56px"></label>
+    <label><span>λ<sub>0</sub></span> <input type="number" class="dbr-sl" step="0.1" style="width:76px"> nm</label>
+    <button class="icon dbr-secx" title="Remove this section">✕</button>`;
+  host.appendChild(row);
+  const lam = +$("#dbr-lam").value || S.design?.design_wavelength || 980;
+  const src = sec || { first: dbrSpec("first"), second: dbrSpec("second"), pairs: 10, lambda0: +(lam * 1.06).toFixed(1) };
+  [["a", src.first], ["b", src.second]].forEach(([s2, L]) => {
+    const w = $(`.dbr-medium[data-k="${id + s2}"]`, row);
+    w.querySelector(".dbr-mat").innerHTML = matOptions(L.material);
+    dbrSetMedium(id + s2, L);
+    w.querySelector(".dbr-mat").addEventListener("change", busy(() => { dbrSyncX(w); runDbr(); }));
+    w.querySelector(".dbr-x").addEventListener("change", busy(() => runDbr()));
+    w.querySelector(".dbr-y").addEventListener("change", busy(() => runDbr()));
+  });
+  $(".dbr-sp", row).value = src.pairs; $(".dbr-sl", row).value = src.lambda0;
+  $(".dbr-sp", row).addEventListener("change", busy(() => runDbr())); $(".dbr-sl", row).addEventListener("change", busy(() => runDbr()));
+  $(".dbr-secx", row).addEventListener("click", busy(() => { row.remove(); dbrSecRows().forEach((r, i) => { $(".dbr-secn", r).textContent = `Section ${i + 2}`; }); S.dbrAuto = false; runDbr(); }));
+  if (run) withBusy(() => runDbr(), "Designing the DBR…");
+}
+function dbrSections() {
+  return dbrSecRows().map((r, i) => {
+    const id = r.dataset.id;
+    const pairs = readNum($(".dbr-sp", r), { min: 1, max: DBR_MAX_PAIRS, int: true, label: `Section ${i + 2} pairs`, def: 10 });
+    const lambda0 = readNum($(".dbr-sl", r), { min: 100, max: 20000, label: `Section ${i + 2} λ₀`, unit: "nm", def: +$("#dbr-lam").value });
+    return { first: dbrSpec(id + "a"), second: dbrSpec(id + "b"), pairs, lambda0 };
+  });
+}
 const DBR_MAX_PAIRS = 500;
 function runDbr() {
   if (!$("#dbr-lam").value && !$("#dbr-lam").dataset.good) $("#dbr-lam").value = S.design.design_wavelength;
@@ -1295,7 +1367,7 @@ function runDbr() {
   const [lo, hi] = readRange("#dbr-min", "#dbr-max", lam);
   readNum("#dbr-grade-t", { min: 0, max: 200, label: "Grading thickness", unit: "nm", def: 20 });
   const o = { lambda0: lam, pairs, first: dbrSpec("first"), second: dbrSpec("second"), incident: dbrSpec("incident"), exit: dbrSpec("exit"),
-    lambda_min: lo, lambda_max: hi, points: 2001, temperature: S.design?.temperature ?? 23, threshold: stopThr("#dbr-thr") };
+    lambda_min: lo, lambda_max: hi, points: 2001, temperature: S.design?.temperature ?? 23, threshold: stopThr("#dbr-thr"), sections: dbrSections() };
   $("#dbr-grade-t").disabled = $("#dbr-grade").value === "none";
   if ($("#dbr-grade").value !== "none") o.grading = { profile: $("#dbr-grade").value, thickness_nm: Math.max(0, +$("#dbr-grade-t").value || 0), steps: 10, keep_period: true };
   try { S.dbr = call("dbr_design", JSON.stringify(o)); } catch (e) { S.dbr = null; toast(e.message, true); return; }
@@ -1305,7 +1377,9 @@ function runDbr() {
 function dbrDesc(withPairs = true) {
   const nm = (k) => { const s = dbrSpec(k); return s.material === "Generic" ? s.name : subFormula(s.name); };
   const gr = S.dbr?.graded ? `, ${$("#dbr-grade-t").value} nm ${$("#dbr-grade").value === "biparabolic" ? "bi-parabolic" : "linear"} grades` : "";
-  return wrapLegend(`${withPairs ? $("#dbr-pairs").value + "-pair " : ""}${nm("first")}/${nm("second")} DBR${gr}, λ<sub>0</sub> = ${$("#dbr-lam").value} nm<br>from ${nm("incident")}, exit ${nm("exit")}`);
+  const secs = dbrSecRows().map((r) => `${$(".dbr-sp", r).value} at ${$(".dbr-sl", r).value} nm`);
+  const more = secs.length ? `<br>+ sections: ${secs.join(", ")}` : "";
+  return wrapLegend(`${withPairs ? $("#dbr-pairs").value + "-pair " : ""}${nm("first")}/${nm("second")} DBR${gr}, λ<sub>0</sub> = ${$("#dbr-lam").value} nm${more}<br>from ${nm("incident")}, exit ${nm("exit")}`);
 }
 function legendOn(tab) { const c = $(`${tab} .legend-tog`); return !c || c.checked; }
 function insideLegend(where = "top") {
@@ -1328,17 +1402,19 @@ function plotDbr() {
     yaxis: { title: { text: yt }, showline: true, mirror: true, linecolor: "#444", ticks: "outside", gridcolor: "#eef1f5", zeroline: false, type: mode === "loss" ? "log" : "linear", range: mode === "R" ? [0, 1.02] : undefined, exponentformat: "power" },
     shapes: [{ type: "line", x0: lam0, x1: lam0, yref: "paper", y0: 0, y1: 1, line: { color: "#868e96", width: 1, dash: "dash" } }],
   }, PLOT_CONFIG);
-  const P = D.penetration || {};
+  const P = D.penetration || {}; const multi = (D.sections || []).length > 0;
+  const na = "n/a (several sections)";
   $("#dbr-kpis").innerHTML = [
-    kpi(`R at λ<sub>0</sub> (TMM${D.graded ? ", graded" : ""} / analytic${D.graded ? ", abrupt" : ""})`, `${fmt(D.at_design.R, 7)} / ${fmt(D.R_analytic, 7)}`),
+    kpi(`R at λ<sub>0</sub> (TMM${D.graded ? ", graded" : ""} / analytic${D.graded ? ", abrupt" : ""})`, `${fmt(D.at_design.R, 7)} / ${multi ? "n/a" : fmt(D.R_analytic, 7)}`),
     kpi("1 − R at λ<sub>0</sub>", fmt(1 - D.at_design.R, 4)),
-    kpi(`Stopband R ≥ ${D.stopband.threshold} / infinite stack`, `${D.stopband.edge_short == null ? "none" : fmt(D.stopband.width_nm, 4)} / ${fmt(D.stopband_analytic, 4)}`, "nm"),
+    kpi(`Stopband R ≥ ${D.stopband.threshold} / infinite stack`, `${D.stopband.edge_short == null ? "none" : fmt(D.stopband.width_nm, 4)} / ${multi ? "n/a" : fmt(D.stopband_analytic, 4)}`, "nm"),
     kpi("n<sub>1</sub> / n<sub>2</sub> at λ<sub>0</sub>", `${fmt(D.n_first, 5)} / ${fmt(D.n_second, 5)}`),
-    kpi("d<sub>1</sub> / d<sub>2</sub> (λ/4)", `${fmt(D.d_first, 5)} / ${fmt(D.d_second, 5)}`, "nm"),
+    kpi(`d<sub>1</sub> / d<sub>2</sub> (λ/4${multi ? ", section 1" : ""})`, `${fmt(D.d_first, 5)} / ${fmt(D.d_second, 5)}`, "nm"),
     kpi("Period Λ / total", `${fmt(D.period, 5)} nm / ${fmt(D.total_thickness / 1000, 4)}`, "µm"),
+    ...(multi ? [kpi("Penetration depth and r, m<sub>eff</sub>, κ", na)] : [
     kpi(`Penetration L<sub>eff</sub> (A7.25${D.graded ? ", abrupt" : ""})`, fmt(P.L_eff, 5), "nm"),
     kpi("tanh(2mr)/2κ · Λ/4r", `${fmt(P.L_eff_tanh, 5)} · ${fmt(P.L_eff_long, 5)}`, "nm"),
-    kpi("r · m<sub>eff</sub> · κ", `${fmt(P.r, 4)} · ${fmt(P.m_eff, 4)} · ${fmt(P.kappa_cm, 4)}`, "κ in cm⁻¹"),
+    kpi("r · m<sub>eff</sub> · κ", `${fmt(P.r, 4)} · ${fmt(P.m_eff, 4)} · ${fmt(P.kappa_cm, 4)}`, "κ in cm⁻¹")]),
   ].join("");
   const need = Object.entries(D.pairs_needed);
   $("#dbr-table").innerHTML = `<table class="t"><thead><tr><th>Target R at λ<sub>0</sub></th><th class="r">pairs needed</th></tr></thead><tbody>${
@@ -1349,7 +1425,7 @@ function plotDbr() {
     name: dbrDesc(false),
     hovertemplate: lossP ? "%{x} pairs: 1−R = %{y:.3g}<extra></extra>" : "%{x} pairs: R = %{y:.6f}<extra></extra>" }], {
     font: PLOT_FONT, margin: { l: 64, r: 16, t: 28, b: 46 }, paper_bgcolor: "#fff", plot_bgcolor: "#fff",
-    title: { text: `${lossP ? "1 − R" : "R"} at λ<sub>0</sub> versus number of pairs`, font: { size: 12 }, x: 0.01, xanchor: "left" },
+    title: { text: `${lossP ? "1 − R" : "R"} at λ<sub>0</sub> versus number of pairs${multi ? " in section 1 (other sections fixed)" : ""}`, font: { size: 12 }, x: 0.01, xanchor: "left" },
     showlegend: legendOn("#tab-dbr"), legend: insideLegend(lossP ? "top" : "bottom"),
     xaxis: { title: { text: "pairs" }, showline: true, mirror: true, linecolor: "#444", ticks: "outside", gridcolor: "#eef1f5" },
     yaxis: lossP ? { type: "log", title: { text: "1 − R" }, showline: true, mirror: true, linecolor: "#444", ticks: "outside", gridcolor: "#eef1f5", exponentformat: "power" }

@@ -483,9 +483,28 @@ def dbr_design(options_json):
         if grading and (grading.get("profile", "none") in ("none", "") or not float(grading.get("thickness_nm", 0) or 0)):
             grading = None
 
+        # further sections (away from the incident medium), each a quarter-wave pair at its own lambda0, e.g. a
+        # chirped mirror for a wider stopband; their thicknesses are fixed in nm so they stay at their own lambda0
+        extra = []
+        for k, sec in enumerate(o.get("sections") or [], start=2):
+            lk = float(sec.get("lambda0", lam0))
+            if not 100 <= lk <= 20000:
+                raise ValueError(f"Section {k}: λ0 must be between 100 and 20000 nm.")
+            nk = sec.get("pairs", 1)
+            if float(nk) != int(float(nk)) or not 1 <= int(float(nk)) <= 1000:
+                raise ValueError(f"Section {k}: pairs must be a whole number from 1 to 1000.")
+            ab = []
+            for key in ("first", "second"):
+                L = _layer_spec(sec[key], f"{key} {k}")
+                L.thickness, L.thickness_unit = 0.25 * lk / float(np.real(np.atleast_1d(L.index(lk))[0])), "nm"
+                ab.append(L)
+            extra.append((int(float(nk)), ab, lk))
+
         def build(npairs):
-            return Structure(name="DBR", design_wavelength=lam0, top=inc, substrate=ext,
-                             stack=[Group(name=o.get("name", "DBR"), repeats=npairs, children=[A, B], grading=grading)])
+            st = [Group(name=o.get("name", "DBR"), repeats=npairs, children=[A, B], grading=grading)]
+            st += [Group(name=f"{o.get('name', 'DBR')} section {k}", repeats=n, children=ab, grading=grading)
+                   for k, (n, ab, _) in enumerate(extra, start=2)]
+            return Structure(name="DBR", design_wavelength=lam0, top=inc, substrate=ext, stack=st)
 
         s = build(m)
         lo = float(o.get("lambda_min", lam0 * 0.8))
@@ -514,13 +533,18 @@ def dbr_design(options_json):
         pen = coldren_leff(nL, nH, m, dA + dB) if nH > nL else {}
         # R at lambda0 versus number of pairs
         M = min(int(o.get("max_pairs", max(2 * m, 40))), 2000)
-        Rm = _r_vs_pairs(build, M, lam0) if not grading else [
+        Rm = _r_vs_pairs(build, M, lam0) if not (grading or extra) else [
             float(laser.reflectance_spectrum(build(k), lam0, lam0, 1, "full_top")["R"][0]) for k in range(1, M + 1)]
         need = {}
         for t in o.get("targets", [0.99, 0.995, 0.999, 0.9995, 0.9999]):
             k = next((i + 1 for i, r in enumerate(Rm) if r >= t), None)
             need[str(t)] = k
+        if extra:                       # the closed forms below hold for one uniform quarter-wave stack only
+            R_an, dl_stop, pen = None, None, {}
         grp = Group(name=o.get("name", "DBR"), repeats=m, role=o.get("role", "none"), children=[A, B], grading=grading)
+        groups = [grp.to_dict()] + [Group(name=f"{o.get('name', 'DBR')} section {k}", repeats=n, role=o.get("role", "none"),
+                                          children=ab, grading=grading).to_dict()
+                                    for k, (n, ab, _) in enumerate(extra, start=2)]
         return ok({
             "spectrum": {"wavelength": spec["wavelength"], "R": spec["R"], "T": spec["T"],
                          "phase_deg": spec["phase_deg"]},
@@ -531,7 +555,9 @@ def dbr_design(options_json):
             "graded": bool(grading), "graded_note": graded_note,
             "layers": [{"name": f.layer.name, "x": f.layer.x, "y": f.layer.y, "material": f.layer.material, "d": f.thickness_nm} for f in flat],
             "R_analytic": R_an, "stopband_analytic": dl_stop, "penetration": pen,
-            "R_vs_pairs": Rm, "pairs_needed": need, "group": grp.to_dict(),
+            "R_vs_pairs": Rm, "pairs_needed": need, "group": grp.to_dict(), "groups": groups,
+            "sections": [{"pairs": n, "lambda0": lk, "d_first": ab[0].physical_thickness(lam0), "d_second": ab[1].physical_thickness(lam0)}
+                         for n, ab, lk in extra],
         })
     except Exception as e:
         return fail(e)

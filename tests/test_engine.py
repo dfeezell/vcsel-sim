@@ -579,3 +579,22 @@ def test_every_template_resonant_with_wells_on_peak(name):
     for a, b in regions:
         c = (a + b) / 2
         assert abs(peaks[np.argmin(abs(peaks - c))] - c) < 1.0
+
+
+def test_dbr_design_extra_section_widens_stopband():
+    """A second quarter-wave section at a shifted lambda0 widens the stopband; the closed forms are withheld."""
+    import json
+    from vcsel_sim import api
+    base = {"lambda0": 980, "pairs": 20, "first": {"material": "AlGaAs", "x": 0.9}, "second": {"material": "AlGaAs", "x": 0},
+            "incident": {"material": "AlGaAs", "x": 0}, "exit": {"material": "AlGaAs", "x": 0}}
+    one = json.loads(api.dbr_design(base))
+    two = json.loads(api.dbr_design(dict(base, sections=[{"lambda0": 1040, "pairs": 15, "first": base["first"], "second": base["second"]}])))
+    assert one["ok"] and two["ok"]
+    assert two["stopband"]["width_nm"] > 1.4 * one["stopband"]["width_nm"]
+    assert two["R_analytic"] is None and one["R_analytic"] is not None
+    assert len(two["groups"]) == 2 and two["groups"][1]["repeats"] == 15
+    # the extra section is quarter-wave at its own lambda0
+    import numpy as np
+    from vcsel_sim import materials
+    n = float(np.real(np.atleast_1d(materials.index("AlGaAs", np.array([1040.0]), 0.9, 0))[0]))
+    assert abs(two["sections"][0]["d_first"] - 1040 / (4 * n)) < 1e-6

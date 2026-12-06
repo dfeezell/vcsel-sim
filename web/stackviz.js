@@ -418,12 +418,17 @@ function dbrDesign() {
   const sp = (k) => { const s = dbrSpec(k); return newLayer({ name: s.name, material: s.material, x: s.x || 0, index_mode: s.index_mode || "model",
     n_real: s.n_real || 3.5, thickness: 0, thickness_unit: "nm", layer_type: "other" }); };
   const v = dbrView();
-  const g = JSON.parse(JSON.stringify(D.group)); g.role = v.role;
-  g.name = { bottom_dbr: "N-DBR", top_dbr: "P-DBR", none: "DBR" }[g.role];
-  // light going up: the incident medium is below the mirror, so the drawing (top -> bottom) is exit, 2nd, 1st, ..., incident
-  if (v.up) g.children.reverse();
-  return { name: `${$("#dbr-pairs").value}-pair DBR at ${$("#dbr-lam").value} nm`, design_wavelength: +$("#dbr-lam").value,
-    temperature: S.design?.temperature ?? 23, top: sp(v.up ? "exit" : "incident"), substrate: sp(v.up ? "incident" : "exit"), stack: [g],
+  const base = { bottom_dbr: "N-DBR", top_dbr: "P-DBR", none: "DBR" }[v.role];
+  const gs = JSON.parse(JSON.stringify(D.groups || [D.group])).map((g, i) => {
+    g.role = v.role; g.name = i ? `${base} section ${i + 1}` : base;
+    // light going up: the incident medium is below the mirror, so the drawing (top -> bottom) is exit, 2nd, 1st, ..., incident
+    if (v.up) g.children.reverse();
+    return g;
+  });
+  if (v.up) gs.reverse();                                   // section 1 touches the incident medium on either side
+  const nsec = gs.length > 1 ? ` + ${gs.length - 1} more section${gs.length > 2 ? "s" : ""}` : "";
+  return { name: `${$("#dbr-pairs").value}-pair DBR at ${$("#dbr-lam").value} nm${nsec}`, design_wavelength: +$("#dbr-lam").value,
+    temperature: S.design?.temperature ?? 23, top: sp(v.up ? "exit" : "incident"), substrate: sp(v.up ? "incident" : "exit"), stack: gs,
     notes: "Made with the DBR design tab" };
 }
 function dbrView() {
