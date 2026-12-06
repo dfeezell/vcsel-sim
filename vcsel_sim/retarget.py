@@ -244,9 +244,17 @@ def absorption_check(structure: Structure, lam):
             return
         what = "Substrate" if where == "substrate" else "Layer"
         if E >= Eg:
+            try:
+                k = float(np.imag(np.atleast_1d(materials.index(L.material, np.array([float(lam)]), L.x, L.y))[0]))
+            except Exception:
+                k = 0.0
+            if k > 1e-5 and not L.real_index_only:
+                why = (f"The {m.get('label', L.material)} model gives k = {k:.3g} here (α ≈ {4e7 * np.pi * k / lam:.3g} cm⁻¹), "
+                       "an approximate above-gap absorption; check it against measured data.")
+            else:
+                why = "Band-to-band absorption is not in this index model (k = 0), so the result would be optimistic."
             out.append({"level": "error", "layer": L.name, "msg":
-                        f"{what} absorbs: photon energy {E:.3f} eV ≥ its gap {Eg:.3f} eV (λg = {lg:.0f} nm). "
-                        "Band-to-band absorption is not in the index model, so the result would be optimistic."})
+                        f"{what} absorbs: photon energy {E:.3f} eV ≥ its gap {Eg:.3f} eV (λg = {lg:.0f} nm). " + why})
         elif Eg - E < NEAR_EDGE_EV:
             out.append({"level": "warn", "layer": L.name, "msg":
                         f"{what} gap {Eg:.3f} eV (λg = {lg:.0f} nm) is only {1000 * (Eg - E):.0f} meV above the photon energy: "

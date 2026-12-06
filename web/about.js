@@ -1,7 +1,10 @@
 /* Help & theory text for the "Help & theory" tab. */
 window.ABOUT_HTML = `
-<p class="note">This tab is a short summary. The full <a href="docs/VCSEL_Simulator_Manual.pdf" target="_blank" rel="noopener">user manual (PDF)</a> covers operation, the physics, assumptions and limitations in detail.</p>
+<p class="note"><b>Version 3.64</b> (December 2026). This tab is a short summary. The full <a href="docs/VCSEL_Simulator_Manual.pdf" target="_blank" rel="noopener">user manual (PDF)</a> covers operation, the physics, assumptions and limitations in detail.</p>
 <h2>Getting started</h2>
+<p>The quickest start is <b>File ▸ Templates</b>, grouped by material system (GaAs, InP, GaN). Each template follows a published device, and its <b>Design notes</b> tab gives
+the source paper, the published layer values, and every choice made where the paper is silent (for example spacer thicknesses solved to put the wells on a standing-wave peak).
+Load the template closest to your device and edit it. The notes are saved with the design and can be edited.</p>
 <p>The design is a list of layers from the <b>exit medium</b> (top, usually air) down to the <b>substrate</b>; both are semi-infinite.
 Use <b>＋ Layer</b> / <b>＋ Group</b> to build the stack. A <b>group</b> is a block of layers repeated <i>N</i> times. DBRs and
 multi-quantum-well active regions are groups, so changing the number of mirror pairs or wells only means editing the “×” box.
@@ -94,6 +97,11 @@ transfer matrix sees the real index profile; doping and absorption come from the
 factor so a period keeps its optical thickness at λ<sub>design</sub>, which keeps the stopband centered. Grading lowers the index contrast seen by the wave, so a graded mirror needs more
 pairs for the same reflectance. The DBR design tab has the same option. The Coldren penetration-depth and analytic-R formulas assume abrupt layers and are labeled so;
 the transfer-matrix values include the grading. Old Vertical files get the explicit graded layers.</p>
+<h3>Graded layers</h3>
+<p>A single layer can be graded too: tick <i>Graded</i> in the layer editor and enter the composition at its bottom face (the usual x, y fields become the top face), the profile and the number of steps.
+It stays one row in the stack, drawn with a color gradient, and the calculation uses that many equal-thickness sub-layers with the composition at each step's center, the same staircase as a graded group.
+Use it for grades outside a periodic mirror: between a mirror and a cladding, or across a separate-confinement layer. A thickness in waves sets the optical thickness of the whole grade.
+The editor shows the band gap at both faces and n of the first and last step.</p>
 <h3>Cavity tuning (Vertical's Marks / Force Wave)</h3>
 <p>Tick <i>Marked</i> on the layers that may change (for example the two cavity spacers), then press <b>Tune cavity</b>. All marked thicknesses are scaled by a
 common factor until the cold-cavity resonance falls exactly on the design wavelength. With no marked layers, the cavity spacers between the mirrors are used.</p>
@@ -102,9 +110,13 @@ common factor until the cold-cavity resonance falls exactly on the design wavele
 mark one layer above the wells and one below them and press <b>Center wells</b>: the upper layer is scaled to slide the wells onto a standing-wave peak (maximum Γ<sub>enh</sub>),
 and the lower layer is re-tuned after every step so the cavity stays resonant at λ<sub>design</sub>.</p>
 
+<h3>Loss from the material table, or your own</h3>
+<p>Each model-mode layer has a <i>Real index only (k = 0)</i> box. It drops the material table's extinction coefficient so the layer's loss comes only from the α (or k) you enter. Use it when the
+table's k does not fit your films, for example deposited dielectrics near their absorption edge. The ITO model is real-index only by design: enter α for your deposition.</p>
 <h3>Materials tab</h3>
 <p>Plots n and k of any material versus wavelength, with the band gap marked, and gives n, k (and α = 4πk/λ) at one wavelength typed in the <i>n, k at λ</i> box.
-The table lists the model and reference used for every material.
+The table lists the model, its range and every reference for the selected material.
+Besides the AlGaAs, InGaAs, AlGaInP and InP-based alloys, the database includes AlGaAsSb/AlAsSb lattice-matched to InP (Adachi 1987), GaN and AlInN fitted to the Meijo measurements (Miyoshi et al. 2018, the default for GaN VCSELs), AlGaN/InGaN/AlInN alternatives, oxidized AlAs (AlOx, Knopp 1998), ITO (Synowicki 1998), and the common dielectrics and metals.
 Note that the default AlGaAs model (Afromowitz) has a logarithmic term that gives n a sharp cusp exactly at the direct gap and k a step from zero.
 Real material has a rounded edge, so features within a few nm of a GaAs or AlGaAs band edge are exaggerated. Below the gap, where VCSEL mirrors and cavities operate, the cusp has no effect; for the most accurate below-gap AlGaAs indices use the Gehrsitz model.</p>
 
@@ -127,7 +139,7 @@ Objects left in Vertical's “Extra” area are ignored. Indices are kept fixed 
 <span class="eq">from vcsel_sim.vrt import read_vrt<br>from vcsel_sim.laser import analyze, reflectance_spectrum<br>s = read_vrt(open("design.vrt","rb").read())<br>a = analyze(s); print(a.threshold_gain, a.wavelength)</span>
 
 <h2>Building the stack visually</h2>
-<p>The stack panel has two views. <b>☰ List</b> is the tree, as in Vertical. <b>▤ Diagram</b> draws the stack as blocks, with block height following layer thickness (or equal heights), each group drawn once with its repeat count, and a to-scale strip of the whole wafer on the right (every repeat drawn; the blue bar marks the selection). Click a block or the strip to select it and open its editor. Drag blocks to reorder them, drag a layer onto a group header to put it inside the group, and drag the chips at the top (layer, DBR pairs, QW + barrier, spacer, empty group, oxide) into the stack to add new pieces. ⇔ widens the panel, and <b>Hide</b> on the properties panel gives the stack the full height. <b>Heights: fit panel</b> (default) shrinks the blocks so the whole stack is visible without scrolling. <b>PNG</b> / <b>SVG</b> download a labeled drawing of the stack (each group drawn once with ×N). The toolbar buttons (duplicate, move, delete) work in both views.</p>
+<p>The stack panel has two views. <b>☰ List</b> is the tree, as in Vertical. <b>▤ Diagram</b> draws the stack as blocks, with block height following layer thickness (or equal heights), each group drawn once with its repeat count, and a to-scale strip of the whole wafer on the right (every repeat drawn; the blue bar marks the selection). Click a block or the strip to select it and open its editor. Drag blocks to reorder them, drag a layer onto a group header to put it inside the group, and drag the chips at the top (layer, DBR pairs, QW + barrier, spacer, empty group, oxide) into the stack to add new pieces. ⇔ widens the panel, and <b>Hide</b> on the properties panel gives the stack the full height. <b>Heights: fit panel</b> (default) shrinks the blocks to fit the panel, but never below a readable row (about 15 px, with smaller text on short rows); a stack with more rows than that scrolls. The selected block has a black and white outline. <b>PNG</b> / <b>SVG</b> download a labeled drawing of the stack (each group drawn once with ×N). The toolbar buttons (duplicate, move, delete) work in both views.</p>
 <p>While the layer editor is open, the layer or group being edited is marked by a faint blue band on the Field &amp; index plot.</p>
 <h2>Plots</h2>
 <p>The bar above each plot has <b>Zoom</b> (drag a box), <b>Pan</b>, <b>+</b> / <b>−</b>, <b>Reset</b> and <b>PNG</b> / <b>SVG</b> export (PNG at 4× resolution). Double-clicking inside a plot does the same as Reset.
@@ -135,7 +147,7 @@ Legends sit inside the plot, in the corner that covers the least of the curves; 
 <p>The DBR design tab draws the mirror it designs and can export it as a layer CSV or save it as a design file.</p>
 
 <h2>Temperature</h2>
-<p>The <b>T</b> box in the toolbar sets the structure temperature. It is used by temperature-dependent materials, currently <b>AlGaAs (Gehrsitz, temperature)</b>: Gehrsitz et al., J. Appl. Phys. 87, 7825 (2000), accurate to about 10<sup>−3</sup> below the direct gap, with dn/dT of about 2.6–3.5×10<sup>−4</sup>/K for GaAs and 1.3×10<sup>−4</sup>/K for AlAs near 1 µm (Talghader &amp; Smith, APL 66, 335 (1995), measured 2.67 and 1.43×10<sup>−4</sup>/K). Build the DBRs and cavity from that material and change T to see the resonance tune (about 0.06 nm/K for a 980 nm GaAs/AlGaAs cavity). Layers given in waves are converted to nm at 23 °C, so they stay physically fixed as T changes; thermal expansion (about 6×10<sup>−6</sup>/K) is not included. Other materials ignore T. The model is blank at and above the GaAs gap, so keep absorbing GaAs contact or substrate layers on the Afromowitz AlGaAs model.</p>
+<p>The <b>T</b> box in the toolbar sets the structure temperature. It is used by temperature-dependent materials, currently <b>AlGaAs (Gehrsitz, temperature)</b>: Gehrsitz et al., J. Appl. Phys. 87, 7825 (2000), accurate to about 10<sup>−3</sup> below the direct gap, with dn/dT of about 2.6–3.5×10<sup>−4</sup>/K for GaAs and 1.3×10<sup>−4</sup>/K for AlAs near 1 µm (Talghader &amp; Smith, APL 66, 335 (1995), measured 2.67 and 1.43×10<sup>−4</sup>/K). Build the DBRs and cavity from that material and change T to see the resonance tune (about 0.06 nm/K for a 980 nm GaAs/AlGaAs cavity). Layers given in waves are converted to nm at 23 °C, so they stay physically fixed as T changes; thermal expansion (about 6×10<sup>−6</sup>/K) is not included. Other materials ignore T. The model has no index at and above each composition's direct (Γ) gap, taken as the GaAs gap at the structure temperature plus 1.155x + 0.37x² eV (D. E. Aspnes et al., J. Appl. Phys. 60, 754 (1986)); the E<sub>g</sub>(Γ) shown in the layer editor is this gap. Keep absorbing GaAs contact or substrate layers on the Afromowitz AlGaAs model. Because the gap falls by about 0.45 meV/K, a low-Al layer close to its gap can become undefined when T is raised (for example Al<sub>0.12</sub>Ga<sub>0.88</sub>As at 795 nm above about 50 °C); the analysis then stops with a message naming the layer.</p>
 
 <h2>Absorption from doping (optional)</h2>
 <p>For n-type and p-type layers, <b>Absorption α → From doping</b> replaces the typed α with free-carrier absorption
@@ -164,7 +176,8 @@ Al-rich AlGaInP absorb much more than in GaAs. Holes: the GaAs value scaled by (
 nor is the near-band-edge (Urbach) absorption of heavily doped GaN, which matters below about 420 nm.</p>
 
 <h2>Planned</h2>
-<ul><li>Phase 2: apertures (oxide / air), effective-index lateral modes, diffraction and scattering loss, 2D modal gain.</li>
+<ul><li>Optional (switchable) scattering loss from interface roughness and carrier-induced absorption in the active region, if they can be modeled reliably.</li>
+<li>Phase 2: apertures (oxide / air), effective-index lateral modes, diffraction and scattering loss, 2D modal gain.</li>
 <li>User-defined gain spectra g(λ, N) (e.g. from Coldren &amp; Corzine or measurements). The engine already keeps the gain per active layer separate, so this can be added.</li>
 <li>More temperature-dependent materials; refine the nitride and InP free-carrier cross-sections (wavelength dependence, near-edge absorption of doped GaN).</li></ul>
 `;

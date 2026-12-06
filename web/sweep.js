@@ -63,7 +63,8 @@ function swTargets(type) {
     } else {
       const m = S.matByKey[it.material] || {};
       const ok = type === "layer" || (type === "xlayer" && m.x_label && it.index_mode === "model") || (type === "ylayer" && m.y_label && it.index_mode === "model");
-      if (ok) out.push([p, `${prefix}${it.name}${it.layer_type === "active" ? " (active)" : ""}`]);
+      const gtag = (type === "xlayer" || type === "ylayer") && isGradedLayer(it) ? " (graded: top face)" : "";
+      if (ok) out.push([p, `${prefix}${it.name}${it.layer_type === "active" ? " (active)" : ""}${gtag}`]);
     }
   });
   walk(S.design.stack, [], "");

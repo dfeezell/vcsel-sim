@@ -52,7 +52,7 @@
   <div class="t2">User manual: operation and physics</div>
   <div class="t3">
     One-dimensional transfer-matrix design tool for vertical-cavity surface-emitting lasers<br>
-    Phase 1 (1D) &nbsp;·&nbsp; manual revision {{DATE}}<br>
+    Phase 1 (1D) &nbsp;·&nbsp; simulator version 3.64 &nbsp;·&nbsp; manual revision {{DATE}}<br>
     Simulator: <span class="mono">https://dfeezell.github.io/vcsel-sim/</span><br>
     Source: <span class="mono">https://github.com/dfeezell/vcsel-sim</span>
   </div>
@@ -109,7 +109,27 @@
   <li>refractive index n and extinction coefficient k of every material in the database versus wavelength, composition and (for AlGaAs) temperature;</li>
   <li>free-carrier and dopant-related absorption from the doping level, using literature cross-sections (optional, per layer).</li>
 </ul>
-<p>Designs can be saved and reopened, imported from and exported to Vertical <code>.vrt</code> files, and every plot and table can be exported (PNG/SVG figures, CSV data).</p>
+<p>Designs can be saved and reopened, imported from and exported to Vertical <code>.vrt</code> files, and every plot and table can be exported (PNG/SVG figures, CSV data). A set of templates built from published devices (GaAs, InP and GaN based, Section 5.1) gives a starting point close to most VCSEL types.</p>
+<h2>1.1 Before you start</h2>
+<ul>
+  <li><b>Browser.</b> Chrome or Edge on a laptop or desktop is recommended (they also give a “Save as” dialog for files). Firefox and Safari work; files then go to the download folder. The window is designed for a screen at least 1280 pixels wide.</li>
+  <li><b>First start.</b> The first visit downloads the Python engine (about 15 MB) and takes 10–30 s; later visits start in a few seconds. A <i>Loading the VCSEL engine…</i> screen shows meanwhile.</li>
+  <li><b>Your data stay on your computer.</b> All calculations run in the browser. The current design is kept in the browser's storage between visits; use <b>File ▸ Save</b> to keep a file you can share.</li>
+  <li><b>Updates.</b> The page is updated from time to time. If something looks out of date, reload with <span class="kbd">Ctrl</span>+<span class="kbd">F5</span> (<span class="kbd">Cmd</span>+<span class="kbd">Shift</span>+<span class="kbd">R</span> on a Mac). The version number is at the top of the <b>Help &amp; theory</b> tab.</li>
+  <li><b>Reporting a problem.</b> Please give the version number, the template or a saved design file (<code>.vcsel.json</code>) that shows the problem, what you did, what you expected and what happened, and a screenshot if it is visual.</li>
+</ul>
+<h2>1.2 A five-minute tour</h2>
+<ol>
+  <li><b>File ▸ Templates ▸ GaAs-based ▸ 850 nm high-speed VCSEL.</b> The stack appears on the left and the analysis runs at once; the footer gives the lasing wavelength λ<sub>las</sub> and the threshold material gain g<sub>th</sub>.</li>
+  <li>Open the <b>Design notes</b> tab: it names the source (a Chalmers thesis), the published layer values and what was chosen where the source is silent.</li>
+  <li>On <b>Field &amp; index</b>, click a layer in the stack: its editor opens and the layer is shaded on the plot. The five wells sit on the central peak of |E|², the oxide layers on nulls.</li>
+  <li><b>Results</b> lists everything computed: losses, confinement, efficiencies, mirror reflectances and penetration depths, the round-trip budget.</li>
+  <li><b>Reflectance</b> shows each mirror's spectrum and stopband; <b>DBR design</b> designs a mirror on its own.</li>
+  <li><b>Sweep</b>: choose <i>Repeats of a group (DBR pairs, QWs)</i>, pick the top DBR, and press <b>▶ Run sweep</b> to see g<sub>th</sub> and slope efficiency versus the number of pairs. Click a point and <b>Apply to design</b> to keep it; <b>↶ Undo</b> goes back.</li>
+  <li>Change the <b>T</b> box in the toolbar to 60 °C and watch λ<sub>las</sub> shift (the AlGaAs indices are temperature dependent).</li>
+  <li><b>File ▸ Save</b> keeps the design; the stack panel's <b>PNG</b>/<b>SVG</b> buttons and each plot's bar export figures.</li>
+</ol>
+<p>Section 6 walks through a full example; Section 5.3 lists common tasks.</p>
 
 <h1>2. The window</h1>
 <figure><img src="img/main.png"><div class="caption">Figure 1. The simulator with the 980 nm template loaded. Left: stack panel (diagram view). Right: analysis tabs (Field &amp; index shown).</div></figure>
@@ -218,12 +238,14 @@
 <figure><img src="img/materials.png"><div class="caption">Figure 8. Materials tab: Al<sub>x</sub>Ga<sub>1−x</sub>As index and extinction coefficient, with n, k at a typed wavelength.</div></figure>
 <p>Plots n and k of any material versus wavelength for a chosen composition, marks the band gap, and gives n, k and α = 4πk/λ at a wavelength typed in the <i>n, k at λ</i> box. The table lists the model and reference for every material.</p>
 <h2>4.8 Help &amp; theory</h2>
-<p>A short summary of operation and method inside the program. This manual is the full reference.</p>
+<p>A short summary of operation and method inside the program, with the version number at the top. This manual is the full reference.</p>
+<h2>4.9 Design notes</h2>
+<p>Free text saved with the design. For a template it gives the source publication, the published structure, and every value that was chosen or changed (for example spacer thicknesses re-solved so the wells sit on a peak, or an index fixed to match a measured mirror). Edit it to record your own changes; it is stored in the <code>.vcsel.json</code> file. A message after loading a template points to this tab.</p>
 
 <h1>5. Files, templates and export</h1>
 <table>
   <tr><th style="width:30%">Item</th><th>Details</th></tr>
-  <tr><td>Templates ▸</td><td>A submenu grouped by material system. <b>GaAs-based:</b> 980 nm InGaAs/GaAs VCSEL; 850 nm GaAs/AlGaAs VCSEL; a 940 nm 15-junction VCSEL with tunnel junctions and one oxide layer per junction (74% power conversion efficiency; Y. Xiao et al., Light Sci. Appl. 13, 60 (2024)); an 850 nm high-speed datacom VCSEL with two oxide apertures and four low-capacitance oxide layers (P. Westbergh, Ph.D. thesis, Chalmers (2011)); a 795 nm single-mode VCSEL for Rb atomic sensors with the oxide moved to the third standing-wave node (Y. Zhou et al., Opt. Express 30, 8991 (2022)); and a 680 nm red AlGaInP VCSEL with AlGaAs DBRs (C.-Y. Peng et al., Photonics 9, 763 (2022)). <b>GaN-based:</b> 450 nm InGaN/GaN VCSEL (AlInN/GaN bottom DBR, Ta<sub>2</sub>O<sub>5</sub>/SiO<sub>2</sub> top DBR, ITO current spreader, five InGaN wells); 440 nm 10λ high-power VCSEL after Kuramoto et al. (Stanley/Meijo), Appl. Sci. 9, 416 (2019), with its published layer thicknesses except the p- and n-GaN, which are re-solved for the Meijo GaN index to keep 440 nm with the wells on the peak; 418 nm 4λ high-efficiency VCSEL after Watanabe et al. (Meijo), Appl. Phys. Lett. 124, 131107 (2024); 380 nm UV VCSEL after Zou et al. (Xiamen), Appl. Phys. Lett. 128, 253501 (2026), the first CW electrically injected GaN-based UV VCSEL, with double HfO<sub>2</sub>/SiO<sub>2</sub> DBRs (HfO<sub>2</sub> fixed at n = 2.10 to match the measured mirror transmission). <b>InP-based:</b> 1310 nm and 1550 nm VCSELs, each in two versions. The <i>wafer-fused</i> versions put an InP cavity between GaAs/AlGaAs DBRs (the commercial approach; A. V. Babichev et al., J. Phys. Photonics 7, 032001 (2025)). The <i>all-epitaxial</i> versions use n-doped InAlGaAs/InP DBRs grown on InP; their small index step (about 0.25 at 1550 nm and 0.2 at 1310 nm) needs 40–70 pairs, which shows why wafer fusion is used. Two more follow the UCSB all-epitaxial Sb-DBR devices: a 1310 nm tunnel-junction-apertured VCSEL with the as-grown layer sequence, re-tuned to 1310 nm (D. F. Feezell, Ph.D. dissertation, UCSB (2005), Fig. 4.7), and a 1550 nm device with undoped AlGaAsSb/AlAsSb DBRs and intracavity contacts (S. Nakagawa et al., IEEE J. Sel. Top. Quantum Electron. 7, 224 (2001)); both are bottom emitting with a Au top contact. All of them have the quantum wells on a standing-wave peak and the tunnel junction centered on a null; the Notes field of each design gives the structure and sources. <b>Mirrors:</b> a Ta<sub>2</sub>O<sub>5</sub>/SiO<sub>2</sub> dielectric DBR.</td></tr>
+  <tr><td>Templates ▸</td><td>Starting designs, grouped by material system (GaAs, GaN, InP, mirrors). Section 5.1 lists them with their sources. Loading one replaces the current design (Undo brings it back); its sources and assumptions are on the <b>Design notes</b> tab.</td></tr>
   <tr><td>Save / Open design</td><td><code>.vcsel.json</code>: the complete design (layers, groups, options). The design is also kept in the browser between visits.</td></tr>
   <tr><td>Where files go</td><td>In Chrome and Edge, Save and every export (CSV, .vrt, stack PNG/SVG) open a “Save as” dialog to choose the folder and file name; the dialog remembers the last folder. Firefox and Safari save to the browser’s download folder. Plot PNG/SVG buttons on the charts always download.</td></tr>
   <tr><td>Open Vertical <code>.vrt</code></td><td>Reads old and new Vertical formats: layer tree, repetitions, indices, thicknesses, absorption, doping, layer types. Objects in Vertical's “Extra” area are ignored. Indices are fixed at the stored values; switch a layer to <i>Material model</i> to use the database.</td></tr>
@@ -231,12 +253,68 @@
   <tr><td>CSV export</td><td>Layer structure, index profile, |E|² field, reflectance spectra, all results, inputs (JSON). The field and results exports need an active layer (a design without one, such as the dielectric DBR template, has no lasing mode).</td></tr>
   <tr><td>Figures</td><td>PNG (4× resolution) or SVG from the bar above each plot; PNG/SVG drawings of the stack.</td></tr>
 </table>
-<h2>5.1 Using the engine from Python</h2>
+<h2>5.1 Templates</h2>
+<p>Each template follows a published device as closely as the publication allows, so you can open the one closest to your device and change it. Where a paper does not give a value (often the spacer or cladding thicknesses, or the doping), a value was chosen so the cavity resonates at the design wavelength with the quantum wells on a standing-wave peak and tunnel junctions and oxide layers on nulls; the <b>Design notes</b> tab lists those choices for each template. g<sub>th</sub> below is the threshold material gain this simulator computes at 23 °C (not a published number).</p>
+<table>
+  <tr><th style="width:24%">Template</th><th style="width:32%">Based on</th><th>Main features and choices</th><th style="width:8%">g<sub>th</sub> (cm⁻¹)</th></tr>
+  <tr><td colspan="4"><b>GaAs-based</b></td></tr>
+  <tr><td>980 nm InGaAs/GaAs</td><td>Generic teaching design</td><td>22/32-pair Al<sub>0.9</sub>Ga<sub>0.1</sub>As/GaAs DBRs, one-wavelength Al<sub>0.3</sub>Ga<sub>0.7</sub>As cavity, three 6 nm In<sub>0.2</sub>Ga<sub>0.8</sub>As wells.</td><td>444</td></tr>
+  <tr><td>850 nm GaAs/AlGaAs</td><td>Generic teaching design</td><td>AlGaAs DBRs, GaAs wells.</td><td>441</td></tr>
+  <tr><td>940 nm 15-junction, 74% PCE</td><td>Y. Xiao et al., Light Sci. Appl. 13, 60 (2024)</td><td>15 active regions (3 wells each) joined by GaAs tunnel junctions, one oxide layer per junction, a nested ×14 group. Spacer composition (Al<sub>0.3</sub>) and thicknesses chosen to center wells, junctions and oxides.</td><td>1185</td></tr>
+  <tr><td>850 nm high-speed (6 oxide layers)</td><td>P. Westbergh, Ph.D. thesis, Chalmers (2011), Gen II</td><td>Five In<sub>0.1</sub>Ga<sub>0.9</sub>As wells, 85 nm graded SCH layers, two Al<sub>0.98</sub> and four Al<sub>0.96</sub> oxide layers on nulls. DBR interfaces abrupt (grading not published).</td><td>235</td></tr>
+  <tr><td>795 nm single-mode for Rb sensing</td><td>Y. Zhou et al., Opt. Express 30, 8991 (2022)</td><td>Al<sub>0.12</sub>/Al<sub>0.9</sub>Ga<sub>0.1</sub>As DBRs with 20 nm grades, oxide at the third node. Designed at 23 °C (the paper reports 80 °C); doping not published, so no free-carrier loss. Al<sub>0.12</sub>GaAs is near its gap at 795 nm: above about 50 °C its index model is undefined and the analysis stops.</td><td>82</td></tr>
+  <tr><td>680 nm red AlGaInP</td><td>C.-Y. Peng et al., Photonics 9, 763 (2022), Table A1</td><td>AlGaAs DBRs with 10 nm grades, AlGaInP cavity, three InGaP wells. The published DBR thicknesses center the stopbands at 698–710 nm with measured AlGaAs indices, so they are scaled by 0.948 (top) and 0.969 (bottom); claddings re-solved. Wells modeled as lattice-matched Ga<sub>0.51</sub>In<sub>0.49</sub>P (strain not modeled).</td><td>826</td></tr>
+  <tr><td colspan="4"><b>GaN-based</b></td></tr>
+  <tr><td>450 nm InGaN/GaN</td><td>Reference design</td><td>AlInN/GaN bottom DBR, Ta<sub>2</sub>O<sub>5</sub>/SiO<sub>2</sub> top DBR, ITO on a null, five wells on a peak.</td><td>1116</td></tr>
+  <tr><td>440 nm, 10λ cavity</td><td>Kuramoto et al. (Stanley/Meijo), Appl. Sci. 9, 416 (2019)</td><td>41-pair AlInN/GaN DBR, ITO, Nb<sub>2</sub>O<sub>5</sub>/SiO<sub>2</sub> top DBR. p- and n-GaN re-solved for the Meijo GaN index to keep 440 nm with the wells on the peak.</td><td>962</td></tr>
+  <tr><td>418 nm, 4λ cavity, &gt;20% WPE</td><td>Watanabe et al. (Meijo), Appl. Phys. Lett. 124, 131107 (2024)</td><td>Epitaxial thicknesses not published; chosen for 418 nm with wells on the peak.</td><td>1181</td></tr>
+  <tr><td>380 nm UV</td><td>Zou et al. (Xiamen), Appl. Phys. Lett. 128, 253501 (2026)</td><td>Double HfO<sub>2</sub>/SiO<sub>2</sub> DBRs; HfO<sub>2</sub> fixed at n = 2.10 to match the measured mirror transmission; well count chosen.</td><td>5901</td></tr>
+  <tr><td colspan="4"><b>InP-based</b></td></tr>
+  <tr><td>1310 / 1550 nm wafer-fused</td><td>A. V. Babichev et al., J. Phys. Photonics 7, 032001 (2025) (review)</td><td>InP cavity with a buried tunnel junction between GaAs/AlGaAs DBRs (the commercial approach).</td><td>121 / 599</td></tr>
+  <tr><td>1310 / 1550 nm all-epitaxial</td><td>Same review</td><td>n-doped InAlGaAs/InP DBRs; the small index step needs 40–70 pairs.</td><td>276 / 623</td></tr>
+  <tr><td>1310 nm, AlGaAsSb DBRs, TJ aperture</td><td>D. F. Feezell, Ph.D. dissertation, UCSB (2005), Fig. 4.7</td><td>As-grown layer sequence, re-tuned to 1310 nm; bottom emitting with a Au top contact.</td><td>1495</td></tr>
+  <tr><td>1550 nm, AlGaAsSb DBRs</td><td>S. Nakagawa et al., IEEE J. Sel. Top. Quantum Electron. 7, 224 (2001)</td><td>Undoped AlGaAsSb/AlAsSb DBRs, intracavity contacts, TJ on a null; bottom emitting with a Au top contact.</td><td>1421</td></tr>
+  <tr><td colspan="4"><b>Mirrors</b></td></tr>
+  <tr><td>Dielectric DBR</td><td>—</td><td>Ta<sub>2</sub>O<sub>5</sub>/SiO<sub>2</sub> mirror on its own (no active layer, so only the Reflectance and DBR tabs apply).</td><td>—</td></tr>
+</table>
+<div class="note">The quantum-well index comes from bulk models: strain and confinement are not modeled. Some wells (compressively strained or highly confined, for example the red InGaP, the 1310 nm InAlGaAs and some InGaN wells) therefore have a model bulk gap slightly above the photon energy. This affects only the well's index slightly, since the gain is applied as a single number; the Retarget preview lists such cases.</div>
+
+<h2>5.2 Using the engine from Python</h2>
 <p>The <code>vcsel_sim</code> package needs only numpy:</p>
 <p class="mono" style="display:block;white-space:pre;padding:5pt">from vcsel_sim.vrt import read_vrt
 from vcsel_sim.laser import analyze, reflectance_spectrum
 s = read_vrt(open("design.vrt", "rb").read())
 a = analyze(s); print(a.threshold_gain, a.wavelength)</p>
+
+<h2>5.3 Common tasks</h2>
+<table>
+  <tr><th style="width:30%">To…</th><th>Do this</th></tr>
+  <tr><td>Change the number of mirror pairs or wells</td><td>Edit the ×N box of the group, or sweep <i>Repeats of a group</i>.</td></tr>
+  <tr><td>Put the cavity back on λ<sub>design</sub></td><td>Tick <i>Marked</i> on the spacer(s), press <b>Tune cavity</b>.</td></tr>
+  <tr><td>Put the wells on the standing-wave peak</td><td>Mark one layer above and one below the wells, press <b>Center wells</b>.</td></tr>
+  <tr><td>Put a tunnel junction, ITO or oxide layer on a null</td><td>Select the layer and look at the shaded band on the Field &amp; index plot; adjust the layer above it (and re-tune with a layer on the other side), or use a sweep of that layer's thickness with <i>Re-tune</i> on.</td></tr>
+  <tr><td>Add a graded interface</td><td>Inside a DBR group: the group's <i>Graded interfaces</i>. Anywhere else: a layer with <i>Graded</i> ticked (Section 3.4).</td></tr>
+  <tr><td>See where the stopband is</td><td>Reflectance tab: the table gives the R ≥ 99% band and its center for each mirror.</td></tr>
+  <tr><td>Design a mirror and insert it</td><td>DBR design tab, then <b>Insert into stack</b>.</td></tr>
+  <tr><td>Move a design to another wavelength</td><td><b>Retarget λ…</b> (Section 3.6).</td></tr>
+  <tr><td>Use free-carrier absorption from the doping</td><td>Enter the doping in an n- or p-type layer; Absorption α switches to <i>From doping</i> (Section 13).</td></tr>
+  <tr><td>Use your own loss for a layer</td><td>Manual α, or <i>Real index only</i> plus your α or k.</td></tr>
+  <tr><td>Thermal tuning</td><td>Use AlGaAs (Gehrsitz) layers and change T, or sweep the temperature.</td></tr>
+  <tr><td>Open an old Vertical file</td><td>File ▸ Open; indices stay fixed at the file's values until you switch layers to <i>Material model</i>.</td></tr>
+  <tr><td>Make a figure for a paper or slides</td><td>PNG (4×) or SVG from the bar above each plot, and the stack drawing from the PNG/SVG buttons of the stack panel.</td></tr>
+</table>
+
+<h2>5.4 Troubleshooting</h2>
+<table>
+  <tr><th style="width:34%">Message or symptom</th><th>Meaning and fix</th></tr>
+  <tr><td>“… model is undefined at … nm (the wavelength is at or above its band gap)”</td><td>A layer on a below-gap model (e.g. AlGaAs Gehrsitz) is asked for its index where it absorbs. Raise its band gap (more Al), lower T, or switch the layer to a model that includes absorption (AlGaAs Afromowitz).</td></tr>
+  <tr><td>“The structure has no active layers”</td><td>Set <i>Layer type = active</i> on the wells. Without one, only spectra are available.</td></tr>
+  <tr><td>“threshold solver did not converge”</td><td>Usually no mode near λ<sub>design</sub>: check that the mirrors' stopbands (Reflectance tab) contain λ<sub>design</sub> and that the cavity resonates there (Tune cavity).</td></tr>
+  <tr><td>Very large g<sub>th</sub></td><td>Low mirror reflectance, a cavity off the stopband center, wells on a null, or strong absorption; check the round-trip budget on the Results tab.</td></tr>
+  <tr><td>A sweep leaves gaps</td><td>Points where the mode was lost or a model is undefined; the count is shown under the plot.</td></tr>
+  <tr><td>The page shows an old version or behaves oddly after an update</td><td>Reload with <span class="kbd">Ctrl</span>+<span class="kbd">F5</span>. The design is kept.</td></tr>
+  <tr><td>Saved file not where expected</td><td>Firefox and Safari save to the download folder; Chrome and Edge ask (Section 5).</td></tr>
+</table>
 
 <h1>6. Worked example: a 980 nm InGaAs/GaAs VCSEL</h1>
 <ol>
@@ -349,7 +427,8 @@ a = analyze(s); print(a.threshold_gain, a.wavelength)</p>
   <li><b>One-dimensional, normal incidence, plane waves.</b> No lateral confinement, diffraction, scattering or transverse modes (planned for Phase 2). Layers are flat, homogeneous and isotropic (nitrides use the ordinary index).</li>
   <li><b>Cold-cavity optics with a uniform gain.</b> The same material gain is applied to all active layers; there is no gain spectrum, carrier transport, spatial hole burning, or self-heating. Threshold <i>current</i> is not computed (it needs a gain–current model; user-defined gain curves are a planned option).</li>
   <li><b>Absorption</b> comes from the material models, the manual α of each layer, or the doping model. Near-edge band-tail absorption and temperature dependence of absorption are not included.</li>
-  <li><b>Temperature</b> affects only the Gehrsitz AlGaAs index. Thermal expansion and the temperature dependence of other materials are not modeled.</li>
+  <li><b>Temperature</b> affects only the Gehrsitz AlGaAs index (including its band-gap cutoff). Thermal expansion and the temperature dependence of other materials are not modeled.</li>
+  <li><b>Quantum wells</b> use bulk index models; strain and confinement are not modeled (Section 5.1). The gain is one number applied to every active layer.</li>
   <li><b>Band-edge regions.</b> The Afromowitz AlGaAs model exaggerates features right at the band gap (Section 12.1).</li>
   <li><b>Interfaces</b> are abrupt except inside graded DBR groups, where the grade is a staircase of thin steps (Section 11.1). Grades elsewhere in the structure use graded layers (Section 3.4), the same staircase in one stack item.</li>
   <li><b>Metals and very thin layers</b> use bulk optical constants.</li>

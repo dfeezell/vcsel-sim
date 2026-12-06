@@ -548,3 +548,34 @@ def test_gehrsitz_blank_above_true_direct_gap():
     lam_g = 1239.842 / eg
     n = materials.index("AlGaAs_Gehrsitz", np.array([lam_g - 1, lam_g + 1, 680.0]), 0.45)
     assert np.isnan(n[0].real) and np.isfinite(n[1].real) and abs(n[2].real - 3.434) < 0.01
+
+
+ALL_TEMPLATES = sorted(p.name for p in (pathlib.Path(__file__).parent.parent / "examples").glob("*.vcsel.json")
+                       if p.name != "dielectric_dbr.vcsel.json")
+
+
+@pytest.mark.parametrize("name", ALL_TEMPLATES)
+def test_every_template_resonant_with_wells_on_peak(name):
+    """Every laser template: resonance on the design wavelength, each active region centered on an |E|^2 peak,
+    and notes that name the design's basis."""
+    txt = (pathlib.Path(__file__).parent.parent / "examples" / name).read_text()
+    d = json.loads(txt)
+    assert len(d.get("notes", "")) > 100
+    s = Structure.from_dict(d)
+    r = json.loads(api.run_analysis(txt, json.dumps({"spacing_passive": 0.1, "spacing_active": 0.05})))
+    assert r["ok"], r.get("error")
+    assert abs(r["results"]["wavelength"] - s.design_wavelength) < 0.2
+    z = np.array(r["field"]["z"]); e = np.array(r["field"]["E2"])
+    peaks = np.array([z[i] for i in range(1, len(e) - 1) if e[i] >= e[i - 1] and e[i] > e[i + 1]])
+    zc, regions = 0.0, []
+    for f in s.flatten():
+        if f.layer.is_active:
+            if regions and zc - regions[-1][1] < 30:
+                regions[-1][1] = zc + f.thickness_nm
+            else:
+                regions.append([zc, zc + f.thickness_nm])
+        zc += f.thickness_nm
+    assert regions
+    for a, b in regions:
+        c = (a + b) / 2
+        assert abs(peaks[np.argmin(abs(peaks - c))] - c) < 1.0

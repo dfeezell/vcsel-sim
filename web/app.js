@@ -201,6 +201,7 @@ function setDesign(d, rerun = true) {
   const walkG = (items) => items.forEach((it) => (it.kind === "group" ? walkG(it.children) : (fixGeneric(it), fixName(it)))); walkG(d.stack);
   $("#design-temp").value = d.temperature;
   $("#design-name").textContent = d.name || "Untitled";
+  $("#design-notes").value = d.notes || "";
   const lam = d.design_wavelength;
   $("#r-min").value = Math.round(lam * 0.85); $("#r-max").value = Math.round(lam * 1.15);
   changed(rerun);
@@ -225,10 +226,14 @@ function loadTemplate(name) {
   try {
     const file = TEMPLATE_FILES[name];
     if (file) {
-      fetch("examples/" + file, { cache: "no-cache" }).then((r) => r.json()).then((d) => setDesign(d)).catch((e) => toast(e.message, true));
+      fetch("examples/" + file, { cache: "no-cache" }).then((r) => r.json()).then((d) => {
+        setDesign(d);
+        if (d.notes) toast("Template loaded. Its source and the choices made are in the Design notes tab.");
+      }).catch((e) => toast(e.message, true));
       return;
     }
-    setDesign(call("template", name).design);
+    const d = call("template", name).design; setDesign(d);
+    if (d.notes) toast("Template loaded. Its description is in the Design notes tab.");
   } catch (e) { toast(e.message, true); }
 }
 
@@ -252,6 +257,7 @@ function histGo(step) {
     const d = JSON.parse(HIST.list[j]); S.design = d; tagIds(d.stack);
     $("#design-lambda").value = d.design_wavelength; $("#design-temp").value = d.temperature ?? 23;
     $("#design-name").textContent = d.name || "Untitled";
+    $("#design-notes").value = d.notes || "";
     S.sel = getAt(sel) ? sel : (d.stack.length ? ["stack", 0] : ["top"]);
     changed();
   } finally { HIST.busy = false; }
@@ -685,6 +691,8 @@ $("#props").addEventListener("click", (e) => {
   it[f] = v; changed();
 });
 $("#design-name").addEventListener("input", () => { S.design.name = $("#design-name").textContent.trim(); persist(); });
+$("#design-notes").addEventListener("input", () => { if (S.design) { S.design.notes = $("#design-notes").value; persist(); } });
+$("#design-notes").addEventListener("change", () => snapshot());
 $("#design-temp").addEventListener("change", (e) => {
   e.target.dataset.good = String(S.design.temperature);
   const v = readNum(e.target, { min: -273.15, minEx: true, max: 1000, label: "Temperature", unit: "°C" });

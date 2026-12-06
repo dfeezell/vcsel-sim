@@ -353,3 +353,8 @@ body.is-busy, body.is-busy * { cursor: progress !important; }
 .stale-note { color: var(--warn); font-size: 12.5px; margin-left: 6px; }
 .table-scroll { overflow-x: auto; max-width: 100%; }
 @media (max-width: 1100px) { .tabs button { padding: 7px 6px; font-size: 13px; } }
+
+/* design notes tab */
+.notes-wrap { flex: 1; min-height: 0; display: flex; padding: 12px 16px; }
+#design-notes { flex: 1; width: 100%; max-width: 980px; resize: none; font: inherit; font-size: 13.5px; line-height: 1.6; padding: 10px 12px;
+  border: 1px solid var(--line); border-radius: 6px; color: var(--ink); background: #fff; }
