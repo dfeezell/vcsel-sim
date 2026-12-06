@@ -52,6 +52,9 @@ class Layer:
     # x, y are the composition at the top face. For the calculation the layer is expanded into `steps`
     # sub-layers of equal thickness (see sublayers()); the stack view shows it as one row.
     grade: Optional[dict] = None
+    # RMS roughness (nm) of this layer's TOP surface, overriding the design-wide roughness setting
+    # (Structure.roughness); None = use the global setting. Only used when roughness is enabled.
+    roughness_nm: Optional[float] = None
     kind: str = "layer"
 
     # ---- composition grading ------------------------------------------
@@ -149,7 +152,10 @@ class Layer:
         return float(self.thickness) * design_wavelength_nm / n
 
     def to_dict(self):
-        return asdict(self)
+        d = asdict(self)
+        if d.get("roughness_nm") is None:
+            d.pop("roughness_nm", None)          # keep files without roughness unchanged
+        return d
 
     @staticmethod
     def from_dict(d):
@@ -173,6 +179,8 @@ class Group:
     # Graded interfaces between the layers of a periodic group (DBR), see graded_periods():
     # {"profile": "linear" | "biparabolic" | "none", "thickness_nm": 20, "steps": 10, "keep_period": True}
     grading: Optional[dict] = None
+    # RMS roughness (nm) of the top surface of every layer in this group (a layer's own value wins)
+    roughness_nm: Optional[float] = None
     kind: str = "group"
 
     def to_dict(self):
@@ -181,6 +189,8 @@ class Group:
              "children": [c.to_dict() for c in self.children]}
         if self.grading:
             d["grading"] = dict(self.grading)
+        if self.roughness_nm is not None:
+            d["roughness_nm"] = float(self.roughness_nm)
         return d
 
     @staticmethod
@@ -188,6 +198,7 @@ class Group:
         return Group(name=d.get("name", "Group"), repeats=int(d.get("repeats", 1)),
                      role=d.get("role", "none"), apertured=bool(d.get("apertured", False)),
                      color=d.get("color"), grading=d.get("grading") or None,
+                     roughness_nm=(None if d.get("roughness_nm") is None else float(d["roughness_nm"])),
                      children=[item_from_dict(c) for c in d.get("children", [])])
 
     @property
@@ -329,6 +340,7 @@ class FlatLayer:
     top_group: str       # name of the outermost group (or "" for top-level layers)
     source: Optional[Layer] = None   # the stack item this layer comes from (a graded layer's sub-layers share it)
     node: int = -1                   # depth-first index of that layer item in the unexpanded tree (GUI selection)
+    group_sigma: Optional[float] = None  # roughness override of the innermost enclosing group that sets one
 
     @property
     def src(self) -> Layer:
@@ -349,6 +361,9 @@ class Structure:
     notes: str = ""
     # optional active-region model settings (gain curve, aperture, modulation); empty = not used
     active_region: dict = field(default_factory=dict)
+    # optional interface roughness: {"enabled": bool, "model": "debye_waller"|"nevot_croce", "sigma_nm": float,
+    # "profile": "uniform"|"growing"}; empty = smooth interfaces (see roughness_sigmas)
+    roughness: dict = field(default_factory=dict)
 
     # ---- expansion ----------------------------------------------------
     def flatten(self) -> List[FlatLayer]:
@@ -364,24 +379,25 @@ class Structure:
                     node[id(it)] = len(node)
         number(self.stack)
 
-        def walk(items, prefix, role, top_group):
+        def walk(items, prefix, role, top_group, gs=None):
             for it in items:
                 if isinstance(it, Group):
                     r = it.role if it.role != "none" else role
                     tg = top_group or it.name
+                    g2 = it.roughness_nm if it.roughness_nm is not None else gs
                     if it.is_graded:
                         for k, per in enumerate(graded_periods(it, lam)):
                             for (L, d, lab) in per:
                                 src = it.children[getattr(L, "_src", 0)]
-                                out.append(FlatLayer(L, d, f"{prefix}{it.name}[{k + 1}]/{lab}", r, tg, None, node.get(id(src), -1)))
+                                out.append(FlatLayer(L, d, f"{prefix}{it.name}[{k + 1}]/{lab}", r, tg, None, node.get(id(src), -1), g2))
                         continue
                     for k in range(max(int(it.repeats), 0)):
-                        walk(it.children, f"{prefix}{it.name}[{k + 1}]/", r, tg)
+                        walk(it.children, f"{prefix}{it.name}[{k + 1}]/", r, tg, g2)
                 elif it.is_graded:
                     for (L, d) in it.sublayers(lam):
-                        out.append(FlatLayer(L, d, prefix + L.name, role, top_group, it, node[id(it)]))
+                        out.append(FlatLayer(L, d, prefix + L.name, role, top_group, it, node[id(it)], gs))
                 else:
-                    out.append(FlatLayer(it, it.physical_thickness(lam), prefix + it.name, role, top_group, None, node[id(it)]))
+                    out.append(FlatLayer(it, it.physical_thickness(lam), prefix + it.name, role, top_group, None, node[id(it)], gs))
 
         walk(self.stack, "", "none", "")
         return out
@@ -391,7 +407,8 @@ class Structure:
                 "design_wavelength": self.design_wavelength, "temperature": self.temperature,
                 "top": self.top.to_dict(), "substrate": self.substrate.to_dict(),
                 "stack": [i.to_dict() for i in self.stack], "notes": self.notes,
-                **({"active_region": self.active_region} if self.active_region else {})}
+                **({"active_region": self.active_region} if self.active_region else {}),
+                **({"roughness": self.roughness} if self.roughness else {})}
 
     @staticmethod
     def from_dict(d):
@@ -399,7 +416,8 @@ class Structure:
                          temperature=float(d.get("temperature", 23.0)),
                          top=Layer.from_dict(d["top"]), substrate=Layer.from_dict(d["substrate"]),
                          stack=[item_from_dict(i) for i in d.get("stack", [])], notes=d.get("notes", ""),
-                         active_region=dict(d.get("active_region") or {}))
+                         active_region=dict(d.get("active_region") or {}),
+                         roughness=dict(d.get("roughness") or {}))
 
     def copy(self):
         return copy.deepcopy(self)

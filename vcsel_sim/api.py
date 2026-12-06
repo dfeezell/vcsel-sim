@@ -181,7 +181,7 @@ def run_analysis(design_json, options_json="{}"):
 
 SWEEP_KEYS = ["wavelength", "threshold_gain", "modal_gain", "confinement", "enhancement", "alpha_i", "alpha_m", "alpha_total",
               "alpha_m_top", "alpha_m_bottom", "R_top", "R_bottom", "ext_eff", "ext_eff_top", "ext_eff_bottom",
-              "slope_top", "slope_bottom", "lifetime_ps", "effective_length", "converged"]
+              "slope_top", "slope_bottom", "lifetime_ps", "effective_length", "converged", "alpha_scatter"]
 
 
 def sweep_point(design_json, options_json="{}"):

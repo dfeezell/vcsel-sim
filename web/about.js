@@ -1,6 +1,6 @@
 /* Help & Theory text for the "Help & Theory" tab. */
 window.ABOUT_HTML = `
-<p class="note"><b>Version 3.82</b> (December 2026). This tab is a short summary. The full <a href="docs/GAMMA-VCSEL_Manual.pdf" target="_blank" rel="noopener">user manual (PDF)</a> covers operation, the physics, assumptions and limitations in detail.</p>
+<p class="note"><b>Version 3.83</b> (December 2026). This tab is a short summary. The full <a href="docs/GAMMA-VCSEL_Manual.pdf" target="_blank" rel="noopener">user manual (PDF)</a> covers operation, the physics, assumptions and limitations in detail.</p>
 <h2>Getting started</h2>
 <p>The quickest start is <b>File ▸ Templates</b>, grouped by material system (GaAs, InP, GaN). Each template follows a published device, and its <b>Design Notes</b> tab gives
 the source paper, the published layer values, and every choice made where the paper is silent (for example spacer thicknesses solved to put the wells on a standing-wave peak).
@@ -81,6 +81,7 @@ the standing wave sits mainly in the low-index layers at the short-wavelength si
 The stopband center is the better measure of where a mirror is centered, and the laser locks to the cavity resonance, not to R<sub>max</sub>.</p>
 <h3>Parameter sweep</h3>
 <p>The <b>Gain &amp; Current</b> tab (optional, off by default) converts the threshold gain into threshold carrier density, current density and current with a gain curve for one quantum well (Coldren Tables 4.4 and 4.5, or your own fit), and gives first-order relaxation-resonance frequency, K-factor and intrinsic f<sub>3dB</sub> (Coldren Ch. 5). With it off nothing else changes. See manual Section 14.</p>
+<p><b>Interface roughness</b> (Results tab, optional, off by default) gives the interfaces an RMS roughness σ (e.g. from AFM), uniform or growing toward the top surface, with per-layer and per-group overrides. Each rough interface weakens its reflection (Debye–Waller: upper bound on the scattering loss; Névot–Croce: the no-loss limit), and the power removed appears as interface scattering in the internal loss. See manual Section 15.</p>
 <p>The <b>Sweep</b> tab varies one input over a range and runs the full threshold analysis at every point: the repeats of a group (DBR pairs, wells),
 a layer's thickness, composition x or y, absorption or doping, the thickness scale of one group or of the whole stack (a growth-rate error), a group's grading thickness,
 the temperature or the design wavelength. An optional second input gives a family of curves (up to 8 values). Two results can be plotted at once (left and right axis);

@@ -13,6 +13,7 @@ const SW_PARAMS = [
   { k: "all_scale", label: "Thickness scale of the whole stack (growth-rate error)", target: null, unit: "%" },
   { k: "grade_t", label: "Grading thickness of a group", target: "gradable", unit: "nm" },
   { k: "temperature", label: "Temperature", target: null, unit: "°C" },
+  { k: "rough", label: "Interface roughness σ (design setting; turns roughness on)", target: null, unit: "nm" },
   { k: "lambda", label: "Design wavelength (rescales layers given in waves)", target: null, unit: "nm" },
   { k: "alpha", label: "Absorption α of a layer (manual)", target: "layer", unit: "cm⁻¹" },
   { k: "doping", label: "Doping of a layer (α from doping)", target: "layer", unit: "cm⁻³", log: true },
@@ -28,6 +29,7 @@ const SW_OUT = [
   ["ext_eff_top", "External efficiency, top", ""],
   ["ext_eff_bottom", "External efficiency, bottom", ""],
   ["alpha_i", "Internal loss ⟨α<sub>i</sub>⟩", "cm⁻¹"],
+  ["alpha_scatter", "Interface scattering α<sub>s</sub> (part of α<sub>i</sub>)", "cm⁻¹"],
   ["alpha_m", "Mirror loss α<sub>m</sub>", "cm⁻¹"],
   ["alpha_m_top", "Mirror loss, top", "cm⁻¹"],
   ["alpha_m_bottom", "Mirror loss, bottom", "cm⁻¹"],
@@ -91,6 +93,7 @@ function swGet(d, P, path) {
     case "group_scale": case "all_scale": return 100;
     case "grade_t": return +(it.grading?.profile && it.grading.profile !== "none" ? it.grading.thickness_nm : 0) || 0;
     case "temperature": return d.temperature ?? 23;
+    case "rough": return d.roughness && d.roughness.enabled ? +d.roughness.sigma_nm || 0 : 0;
     case "lambda": return d.design_wavelength;
     case "alpha": return it.absorption_mode === "doping" ? 0 : (it.absorption || 0);
     case "doping": return it.doping || 0;
@@ -113,6 +116,7 @@ function swSet(d, P, path, v) {
       g.thickness_nm = Math.max(0, v); it.grading = g; break;
     }
     case "temperature": d.temperature = v; break;
+    case "rough": d.roughness = Object.assign({ model: "debye_waller", profile: "uniform" }, d.roughness || {}, { enabled: true, sigma_nm: Math.max(0, v) }); break;
     case "lambda": d.design_wavelength = v; break;
     case "alpha": it.absorption_mode = "manual"; it.absorption = v; break;
     case "doping": it.doping = Math.max(0, v); if (it.layer_type !== "active") it.absorption_mode = "doping"; break;
@@ -172,6 +176,7 @@ function swDefaults(which) {
     case "group_scale": case "all_scale": lo = 97; hi = 103; n = 25; break;
     case "grade_t": lo = 0; hi = 40; n = 21; break;
     case "temperature": lo = 0; hi = 100; break;
+    case "rough": lo = 0; hi = 3; n = 16; break;
     case "lambda": lo = r(c - 10, 5); hi = r(c + 10, 5); break;
     case "alpha": lo = 0; hi = r(Math.max(2 * c, 50)); break;
     case "doping": lo = c > 0 ? r(c / 10, 2) : 1e17; hi = c > 0 ? r(c * 10, 2) : 1e19; n = 13; break;

@@ -185,6 +185,7 @@ function setDesign(d, rerun = true) {
   }
   S.sel = d.stack.length ? ["stack", 0] : ["top"];
   if (typeof arFromDesign === "function" && typeof AR !== "undefined" && AR.cat) arFromDesign();
+  rgFromDesign();
   $("#design-lambda").value = d.design_wavelength;
   if (d.temperature == null) d.temperature = 23;
   // air / vacuum is lossless: drop any stray k left on an Air boundary in material-model mode
@@ -537,6 +538,7 @@ function renderProps() {
       <div class="full hint">Mark the mirror groups as Top / Bottom DBR so the Reflectance tab can show each mirror from the cavity, and the loss budget can be split by region. Layers inside a group are listed top → bottom.</div>
       <label>Apertured</label><div class="pair"><input type="checkbox" data-f="apertured" ${it.apertured ? "checked" : ""} disabled><span class="hint">2D aperture analysis — coming in phase 2</span></div>
       ${gradingForm(it)}
+      ${roughForm(it, "every layer in this group (a layer's own value wins)")}
     </div>`;
   } else {
     $("#props-title").textContent = isBoundary ? (S.sel[0] === "top" ? "Exit medium (top, semi-infinite)" : "Substrate (bottom, semi-infinite)") : "Layer";
@@ -567,9 +569,15 @@ function renderProps() {
         `<label>${canFca ? "" : "Absorption α"}</label><div class="pair"><input type="number" step="0.1" data-f="absorption" value="${it.absorption}"><span class="hint">cm⁻¹ (free-carrier etc.; ${it.layer_type === "active" ? "background loss — threshold gain is added on top" : "&lt;0 = gain"})</span></div>`}
       ${isBoundary ? "" : `<label>Marked</label><div class="pair"><input type="checkbox" data-f="marked" ${it.marked ? "checked" : ""}><span class="hint">adjusted by “Tune cavity” and “Center wells” (mark one layer above and one below the wells)</span></div>
       <label>Apertured</label><div class="pair"><input type="checkbox" data-f="apertured" ${it.apertured ? "checked" : ""} disabled><span class="hint">phase 2</span></div>`}
+      ${S.sel[0] === "top" ? "" : roughForm(it, S.sel[0] === "substrate" ? "the substrate surface" : "this layer's top surface")}
       ${m.reference ? `<div class="full hint">Model: ${esc(m.reference).replace(/\n/g, "<br>")}${m.notes ? " — " + esc(m.notes) : ""}</div>` : ""}
     </div>`;
   }
+}
+/* ---- roughness override of a layer / group (shown only while interface roughness is on) */
+function roughForm(it, what) {
+  if (!(S.design.roughness && S.design.roughness.enabled)) return "";
+  return `<label>Roughness σ</label><div class="pair"><input type="text" inputmode="decimal" data-f="roughness_nm" style="width:80px" placeholder="design" value="${it.roughness_nm != null ? it.roughness_nm : ""}"><span class="hint">nm RMS of ${what}; blank = the Results-tab setting</span></div>`;
 }
 /* ---- composition-graded layer (layer option) */
 function gradeForm(L, m, ni) {
@@ -658,6 +666,13 @@ $("#props").addEventListener("change", (e) => {
   if (f === "doping" && v > 0 && it.absorption_mode !== "doping" && (it.layer_type === "n-type" || it.layer_type === "p-type")) {
     const ni = nodeValue(S.sel);                                  // fill α from the literature model when one exists
     if (ni?.fca?.family) { it.absorption_mode = "doping"; toast("Absorption α now follows the doping (literature model). Choose “Manual” to type your own α."); }
+  }
+  if (f === "roughness_nm") {
+    const t = String(v).trim(), n = Number(t);
+    if (t === "") delete it.roughness_nm;
+    else if (!Number.isFinite(n) || n < 0 || n > 100) { toast(`Roughness σ: “${t}” is not valid. Enter a number from 0 to 100 nm, or leave it blank for the design setting. Kept the previous value.`, true); renderProps(); return; }
+    else it.roughness_nm = n;
+    changed(); return;
   }
   if (f === "sigma_fc") { const t = String(v).trim(); v = t === "" ? null : (Math.abs(parseFloat(t)) || null); }
   if (e.target.type === "number") v = f === "repeats" ? Math.max(0, parseInt(v) || 0) : (parseFloat(v) || 0);
@@ -1046,7 +1061,8 @@ function renderResults() {
   }
   h += `<tr class="sec"><td colspan="${showV ? 5 : 4}">Internal loss by region (fraction per round trip)</td></tr>`;
   for (const b of r.loss_breakdown) h += `<tr><td>${esc(b.region)}</td><td class="n">${fmt(b.rt_loss, 5)}</td><td></td>${showV ? "<td></td>" : ""}<td class="def">${fmt(b.alpha_cm, 4)} cm⁻¹ of α<sub>i</sub></td></tr>`;
-  h += `<tr class="sec"><td colspan="${showV ? 5 : 4}">Transfer matrix at λ<sub>las</sub> (characteristic [E,H] matrix, substrate → top)</td></tr>`;
+  h += roughnessRows(r, showV ? 5 : 4);
+  h += `<tr class="sec"><td colspan="${showV ? 5 : 4}">Transfer matrix at λ<sub>las</sub> (characteristic [E,H] matrix, substrate → top${r.roughness_model ? ", smooth interfaces" : ""})</td></tr>`;
   ["m11", "m12", "m21", "m22"].forEach((m, i) => {
     const c = r.matrix[i], cv = r.matrix_vertical[i];
     h += `<tr><td>${m}</td><td class="n cx">${fmt(c[0], 6)} ${c[1] < 0 ? "−" : "+"} ${fmt(Math.abs(c[1]), 6)}i</td><td></td>${showV ? `<td class="n cx">${fmt(cv[0], 6)} ${cv[1] < 0 ? "−" : "+"} ${fmt(Math.abs(cv[1]), 6)}i</td>` : ""}<td class="def">${i === 0 ? "this program: exp(−iωt), k&gt;0 = loss; Vertical column: Vertical's sign convention" : ""}</td></tr>`;
@@ -1054,6 +1070,35 @@ function renderResults() {
   h += cavityRows(r.cavity, showV);
   h += `</tbody></table><p class="note">Solved in ${fmt(A.ms, 3)} ms. “Vertical convention” reproduces Vertical's numerical rules (|E|² sampled at the chosen point spacing, Γ<sub>enh</sub> relative to peak|E|²/2, transmission split by |E|² at the boundaries) for cross-checking old results; the Value column is the exact energy balance. See Help &amp; Theory.</p>`;
   el.innerHTML = h;
+}
+/* ---- interface roughness (design-wide setting, Results tab; off by default) */
+function rgFromDesign() {
+  const r = (S.design && S.design.roughness) || {};
+  $("#rg-on").checked = !!r.enabled;
+  if (r.sigma_nm != null) { $("#rg-sigma").value = r.sigma_nm; $("#rg-sigma").dataset.good = String(r.sigma_nm); }
+  $("#rg-profile").value = r.profile || "uniform";
+  $("#rg-model").value = r.model || "debye_waller";
+  for (const id of ["#rg-sigma", "#rg-profile", "#rg-model"]) $(id).disabled = !r.enabled;
+}
+function rgToDesign() {
+  if (!S.design) return;
+  const on = $("#rg-on").checked;
+  if (!on && !S.design.roughness) { rgFromDesign(); return; }          // never used: keep the file unchanged
+  const sigma = readNum("#rg-sigma", { min: 0, max: 100, label: "Roughness σ", unit: "nm", def: 1 });
+  S.design.roughness = { enabled: on, model: $("#rg-model").value, sigma_nm: sigma == null ? 1 : sigma, profile: $("#rg-profile").value };
+  rgFromDesign(); changed();
+}
+for (const id of ["#rg-on", "#rg-sigma", "#rg-profile", "#rg-model"]) $(id).addEventListener("change", rgToDesign);
+function roughnessRows(r, span) {
+  if (!r.roughness_model) return "";
+  const R = S.design.roughness || {};
+  const mod = r.roughness_model === "nevot_croce" ? "Névot–Croce" : "Debye–Waller";
+  let h = `<tr class="sec"><td colspan="${span}">Interface scattering (${mod}, σ = ${fmt(+R.sigma_nm, 3)} nm ${R.profile === "growing" ? "at the top surface, growing" : "uniform"})</td></tr>`;
+  h += `<tr><td>Interface scattering α<sub>s</sub></td><td class="n">${fmt(r.alpha_scatter, 5)}</td><td>cm⁻¹</td>${span === 5 ? "<td></td>" : ""}<td class="def">part of ⟨α<sub>i</sub>⟩ (Coldren: internal loss = absorption + scattering); round-trip fraction ${fmt(r.rt_scatter, 5)}${r.roughness_model === "nevot_croce" ? ". Névot–Croce conserves power to second order in σ, so this is near zero (it can be slightly negative); its effect is the weaker mirror reflection, seen in α<sub>m</sub>" : ""}</td></tr>`;
+  const top = [...r.scatter_interfaces].sort((a, b) => Math.abs(b.rt_loss) - Math.abs(a.rt_loss)).slice(0, 8);
+  for (const it of top) h += `<tr><td>${subHTML(it.above)} / ${subHTML(it.below)}</td><td class="n">${fmt(it.rt_loss, 4)}</td><td></td>${span === 5 ? "<td></td>" : ""}<td class="def">σ = ${fmt(it.sigma_nm, 3)} nm${r.rt_scatter ? `, ${fmt(100 * it.rt_loss / r.rt_scatter, 3)} % of the scattering` : ""}</td></tr>`;
+  if (r.scatter_interfaces.length > top.length) h += `<tr><td colspan="${span}" class="def">${r.scatter_interfaces.length - top.length} more rough interfaces; the CSV lists all of them.</td></tr>`;
+  return h;
 }
 $("#res-vertical").addEventListener("change", renderResults);
 $("#results").addEventListener("click", (e) => { if (e.target.closest(".course-toggle")) { S.showCourse = !S.showCourse; renderResults(); } });

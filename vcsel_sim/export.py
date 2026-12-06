@@ -93,9 +93,15 @@ def csv(s: Structure, kind, payload=None):
         for k, v in res.items():
             if isinstance(v, dict):
                 nested(f"{k}: ", v)
+            elif k == "scatter_interfaces":
+                for item in v:
+                    flat.append([f"interface scattering (RT): {item.get('above')} / {item.get('below')}, "
+                                 f"sigma {item.get('sigma_nm'):.4g} nm", item.get("rt_loss")])
             elif isinstance(v, list) and v and isinstance(v[0], dict):
                 for item in v:
                     flat.append([f"loss: {item.get('region')}", item.get("rt_loss")])
+            elif isinstance(v, list) and not v:
+                continue
             elif k.startswith("matrix"):
                 for name, c in zip(["m11", "m12", "m21", "m22"], v):
                     flat.append([f"{k} {name}", f"{c[0]:.10g}{c[1]:+.10g}i"])

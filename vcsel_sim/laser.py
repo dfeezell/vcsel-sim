@@ -34,6 +34,48 @@ HC_EV_NM = 1239.841984
 
 
 # ---------------------------------------------------------------------------
+def roughness_sigmas(structure: Structure, flat, z_top, total):
+    """RMS roughness (nm) of every interface, or (None, model) when roughness is off or zero everywhere.
+
+    Interface i (0..L) lies between medium i and medium i+1 (0 = top medium, L+1 = substrate); it is the TOP
+    surface of the medium below it (flat layer i, or the substrate for i = L) and takes that surface's sigma:
+    the layer's own roughness_nm, else its innermost group's, else the design-wide setting:
+      uniform : sigma_nm at every interface
+      growing : sigma_nm * (height of the interface above the substrate) / (stack thickness), i.e. roughness
+                building up linearly during growth, reaching sigma_nm (the AFM value) at the top surface."""
+    r = structure.roughness or {}
+    rmodel = r.get("model", "debye_waller") or "debye_waller"
+    if not r.get("enabled"):
+        return None, rmodel
+    s0 = float(r.get("sigma_nm", 0) or 0)
+    prof = r.get("profile", "uniform") or "uniform"
+    L = len(flat)
+    sig = []
+    for i in range(L + 1):
+        own = None
+        if i < L:
+            f = flat[i]
+            own = f.layer.roughness_nm if f.layer.roughness_nm is not None else f.src.roughness_nm
+            if own is None:
+                own = f.group_sigma
+            z = float(z_top[i])
+        else:
+            own = structure.substrate.roughness_nm
+            z = float(total)
+        if own is not None:
+            v = float(own)
+        elif prof == "growing":
+            v = s0 * (total - z) / total if total > 0 else 0.0
+        else:
+            v = s0
+        if not np.isfinite(v) or v < 0:
+            raise ValueError("Roughness sigma must be a number >= 0 nm.")
+        sig.append(v)
+    if not any(v > 0 for v in sig):
+        return None, rmodel
+    return sig, rmodel
+
+
 class Model:
     """A Structure flattened to arrays for fast evaluation."""
 
@@ -46,6 +88,7 @@ class Model:
         self.z_top = np.concatenate([[0.0], self.z_bot[:-1]]) if len(self.d) else np.zeros(0)
         # same cumulative sum for both, so a layer's bottom is bit-identical to the next layer's top
         self.total_thickness = float(self.z_bot[-1]) if len(self.d) else 0.0
+        self.sig, self.rmodel = roughness_sigmas(structure, self.flat, self.z_top, self.total_thickness)
 
     def indices(self, lam, gain=0.0):
         lam = np.atleast_1d(np.asarray(lam, dtype=float))
@@ -72,7 +115,7 @@ class Model:
 def _top_amplitudes(model: Model, lam, gain):
     ns = model.indices(lam, gain)
     one = np.ones(1, dtype=complex)
-    tops = tmm.fields_up(ns, list(model.d), np.atleast_1d(lam), (one, ns[-1] * one))
+    tops = tmm.fields_up(ns, list(model.d), np.atleast_1d(lam), (one, ns[-1] * one), model.sig, model.rmodel)
     E0, H0 = tops[0]
     A0, B0 = tmm.amplitudes(E0, H0, ns[0])
     return complex(A0[0]), complex(B0[0])
@@ -92,7 +135,7 @@ def find_resonance(model: Model, center=None, span=None, points=4001, gain=0.0):
     lam = np.linspace(lam0 - span / 2, lam0 + span / 2, points)
     ns = model.indices(lam, gain)
     one = np.ones_like(lam, dtype=complex)
-    E0, H0 = tmm.fields_up(ns, list(model.d), lam, (one, ns[-1] * one))[0]
+    E0, H0 = tmm.fields_up(ns, list(model.d), lam, (one, ns[-1] * one), model.sig, model.rmodel)[0]
     A0, B0 = tmm.amplitudes(E0, H0, ns[0])
     m = np.abs(A0 / B0)
     # local minima, choose the deepest closest to design
@@ -115,7 +158,7 @@ class ThresholdResult:
 def _A0_complex(model: Model, lam_c, ns):
     one = np.ones(1, dtype=complex)
     lam1 = np.atleast_1d(np.asarray(lam_c, dtype=complex))
-    E0, H0 = tmm.fields_up(ns, list(model.d), lam1, (one, ns[-1] * one))[0]
+    E0, H0 = tmm.fields_up(ns, list(model.d), lam1, (one, ns[-1] * one), model.sig, model.rmodel)[0]
     A0, B0 = tmm.amplitudes(E0, H0, ns[0])
     return complex(A0[0]), complex(B0[0])
 
@@ -139,8 +182,13 @@ def round_trip_mismatch(model: Model, lam_c, ns, plane=None):
     up_d = [d[k] for k in range(j - 1, -1, -1)]
     dn_n = [nj] + [ns[k + 1] for k in range(j, len(d))] + [ns[-1]]
     dn_d = d[j:]
-    r_up = tmm.reflection_from_top(up_n, up_d, lam1)[0]
-    r_dn = tmm.reflection_from_top(dn_n, dn_d, lam1)[0]
+    sg = model.sig
+    # interface i of the full stack lies between ns[i] and ns[i+1]. The upward list crosses j (the top of layer
+    # j), j-1, ..., 0; the downward list starts at the reference plane inside layer j (no interface: 0) and
+    # then crosses j+1, ..., L
+    r_up = tmm.reflection_from_top(up_n, up_d, lam1, None if sg is None else sg[j::-1], model.rmodel)[0]
+    r_dn = tmm.reflection_from_top(dn_n, dn_d, lam1, None if sg is None else [0.0] + list(sg[j + 1:]),
+                                   model.rmodel)[0]
     return complex(1.0 - r_up[0] * r_dn[0])
 
 
@@ -354,7 +402,7 @@ def solve_field(model: Model, lam, gain):
     lam1 = np.atleast_1d(lam)
     one = np.ones(1, dtype=complex)
     d = list(model.d)
-    tops = tmm.fields_up(ns, d, lam1, (one, ns[-1] * one))
+    tops = tmm.fields_up(ns, d, lam1, (one, ns[-1] * one), model.sig, model.rmodel)
     L = len(model.d)
     # Above the reference plane (top of the first active layer) the substrate-up propagation runs through the
     # top mirror in its unstable direction: rounding errors grow ~1/T_top and swamp the field once the mirror
@@ -362,7 +410,7 @@ def solve_field(model: Model, lam, gain):
     # also the stable direction) and scale that solution to match E at the plane.
     j = _plane(model)
     if L and 0 < j:
-        dn = tmm.fields_down(ns, d, lam1, (one, -ns[0] * one))      # top medium: B = 1, A = 0
+        dn = tmm.fields_down(ns, d, lam1, (one, -ns[0] * one), model.sig, model.rmodel)      # top medium: B = 1, A = 0
         Ej = tops[j + 1][0]
         Ed = dn[j + 1][0]
         if np.all(np.abs(Ed) > 0):
@@ -458,6 +506,10 @@ class Analysis:
     matrix_vertical: tuple = ()           # same matrix in Vertical's sign convention (exp(+i w t))
     vertical: dict = field(default_factory=dict)   # quantities computed with Vertical's numerical conventions
     alpha_total: float = 0.0              # alpha_i + alpha_m (= Gamma g_th exactly only in the linear conversion)
+    rt_scatter: float = 0.0               # round-trip interface-scattering loss (part of rt_loss), roughness only
+    alpha_scatter: float = 0.0            # its share of alpha_i, cm^-1
+    roughness_model: str = ""             # "" = smooth interfaces
+    scatter_interfaces: list = field(default_factory=list)
     rt_model: str = "linear"              # how round-trip fractions were converted (see rt_to_per_length)
     confinement_model: str = "dispersive" # energy weighting of Gamma: n n_g |E|^2 (dispersive) or n^2 |E|^2
     field: Optional[FieldProfile] = None
@@ -531,6 +583,25 @@ def analyze(structure: Structure, lam_guess=None, g_guess=None, normalize="botto
     rt_t_top, rt_t_bot = flux_top / Pref, flux_bot / Pref
     rt_t = rt_t_top + rt_t_bot
 
+    # interface scattering (only with roughness on): the power the downward flux Re(E H*) loses across each
+    # rough interface, i.e. the coherent power the [E,H] jump removes from the mode
+    scat = np.zeros(L + 1)
+    if model.sig is not None:
+        def flux(a, b, n):
+            return float(np.real((a + b) * np.conj(n * (a - b))))
+        for i in range(L + 1):
+            if model.sig[i] <= 0:
+                continue
+            if i == 0:
+                above = flux(A[0], B[0], nn[0])
+            else:
+                kd = 2 * np.pi * nn[i] * model.d[i - 1] / lam
+                above = flux(A[i] * np.exp(1j * kd), B[i] * np.exp(-1j * kd), nn[i])
+            scat[i] = above - flux(A[i + 1], B[i + 1], nn[i + 1])
+    rt_scat = float(scat.sum() / Pref)
+    rt_abs = rt_loss
+    rt_loss = rt_abs + rt_scat          # Coldren's internal loss: absorption + scattering
+
     # group index of every layer (dispersive energy density (eps0/2) n n_g |E|^2), also used for the lifetime
     dl = 1e-3 * lam
     n_p = np.array([np.real(x[0]) for x in model.indices(lam + dl, g)])[inner]
@@ -558,7 +629,7 @@ def analyze(structure: Structure, lam_guess=None, g_guess=None, normalize="botto
     # background absorption.  Agrees with the cold-cavity quasi-normal-mode decay rate when n_g = n.
     bg = np.array([4 * np.pi * (f.layer.index(lam, 0.0).imag) / lam if act[j] else alpha_nm[j]
                    for j, f in enumerate(model.flat)], dtype=float)
-    p_out = float(np.sum(bg * nl.real * I) + flux_top + flux_bot)
+    p_out = float(np.sum(bg * nl.real * I) + flux_top + flux_bot + scat.sum())
     stored = float(np.sum(nl.real * n_g * I))
     tau = stored / (2.99792458e5 * p_out) if p_out > 0 else float("inf")      # c in nm/ps
 
@@ -610,8 +681,18 @@ def analyze(structure: Structure, lam_guess=None, g_guess=None, normalize="botto
         key = f.top_group or f.layer.name
         breakdown.setdefault(key, 0.0)
         breakdown[key] += float(power[j] / Pref)
+    if model.sig is not None:
+        breakdown["Interface scattering"] = rt_scat
     loss_breakdown = [{"region": k, "rt_loss": v, "alpha_cm": a_i * v / rt_loss if rt_loss else 0.0}
                       for k, v in breakdown.items()]
+    a_s = a_i * rt_scat / rt_loss if rt_loss else 0.0
+    scatter_interfaces = []
+    if model.sig is not None:
+        names = ["top medium"] + [f.path for f in model.flat] + ["substrate"]
+        for i in range(L + 1):
+            if model.sig[i] > 0:
+                scatter_interfaces.append({"above": names[i], "below": names[i + 1], "sigma_nm": model.sig[i],
+                                           "rt_loss": float(scat[i] / Pref)})
 
     cav = model.cavity_mask()
     avg_core = float(np.sum(nl.real[cav] * model.d[cav]) / np.sum(model.d[cav])) if cav.any() else float("nan")
@@ -627,7 +708,9 @@ def analyze(structure: Structure, lam_guess=None, g_guess=None, normalize="botto
         rt_gain=rt_gain, rt_loss=rt_loss, rt_transmission=rt_t,
         rt_transmission_top=rt_t_top, rt_transmission_bottom=rt_t_bot,
         enhancement=enh, active_thickness=La, confinement=gamma, effective_length=Leff,
-        modal_gain=gamma * g, alpha_total=a_i + a_mt + a_mb, alpha_i=a_i, alpha_m=a_mt + a_mb,
+        modal_gain=gamma * g, alpha_total=a_i + a_mt + a_mb,
+        rt_scatter=rt_scat, alpha_scatter=a_s, roughness_model=(model.rmodel if model.sig is not None else ""),
+        scatter_interfaces=scatter_interfaces, alpha_i=a_i, alpha_m=a_mt + a_mb,
         alpha_m_top=a_mt, alpha_m_bottom=a_mb, R_top=R_t, R_bottom=R_b, rt_model=rt_model,
         confinement_model=confinement_model,
         internal_efficiency=internal_efficiency, ext_eff=eta_t + eta_b, ext_eff_top=eta_t,
@@ -689,10 +772,21 @@ def _sub_structure_arrays(model: Model, lam, part):
     return n_list, d_list, False, np.zeros(np.shape(lam), bool)
 
 
+def _part_sigmas(model: Model, part):
+    """Interface roughness list matching _sub_structure_arrays(part), or None (smooth)."""
+    sg = model.sig
+    if sg is None or part in ("full_top", "full_bottom"):
+        return sg                                 # full wafer: same ordering (reflection_from_bottom reverses)
+    idx = np.where(model.role_mask("top_dbr" if part == "top_dbr" else "bottom_dbr"))[0]
+    if part == "top_dbr":
+        return list(sg[idx.max() + 1::-1])        # from the cavity layer below the mirror up to the top medium
+    return list(sg[idx.min():])                   # from the cavity layer above the mirror down to the substrate
+
+
 def _eval_part(model, lam, part):
     n_list, d_list, from_bottom, bad = _sub_structure_arrays(model, lam, part)
     f = tmm.reflection_from_bottom if from_bottom else tmm.reflection_from_top
-    r, t, R, T = f(n_list, d_list, lam)
+    r, t, R, T = f(n_list, d_list, lam, _part_sigmas(model, part), model.rmodel)
     return np.array(r, complex), np.array(R, float), np.array(T, float), bad
 
 
