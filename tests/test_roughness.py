@@ -117,3 +117,45 @@ def test_R5_sigma_assignment():
     # files without roughness stay unchanged
     d = Structure(stack=[fixed("x", 3.5, 10)]).to_dict()
     assert "roughness" not in d and "roughness_nm" not in d["stack"][0]
+
+
+def test_R6_nevot_croce_matches_parratt_recursion():
+    """Independent check against the standard Parratt recursion with Nevot-Croce factors (the form used in
+    X-ray/neutron reflectometry): the two differ only at fourth order in sigma (the Parratt form keeps
+    t12 t21 - r12 r21 = 1; ours keeps Nevot-Croce's transmission factor), so R agrees to < 2e-6 at 1 nm."""
+    def parratt(n, d, lam, sg):
+        k = [2 * np.pi * ni / lam for ni in n]
+        X = 0 * lam
+        for j in range(len(n) - 2, -1, -1):
+            r = (k[j] - k[j + 1]) / (k[j] + k[j + 1]) * np.exp(-2 * k[j] * k[j + 1] * sg[j] ** 2)
+            ph = np.exp(2j * k[j + 1] * d[j]) if j < len(d) else 1.0
+            X = (r + X * ph) / (1 + r * X * ph)
+        return np.abs(X) ** 2
+    rng = np.random.default_rng(1)
+    lam = np.linspace(900, 1100, 401)
+    for _ in range(5):
+        L = 20
+        n = [1.0] + list(rng.uniform(1.4, 3.6, L)) + [3.5]
+        d = list(rng.uniform(20, 200, L))
+        sg = [1.0] * (L + 1)
+        _, _, R, _ = tmm.reflection_from_top([x + 0j for x in n], d, lam, sg, "nevot_croce")
+        assert np.max(np.abs(R - parratt(n, d, lam, sg))) < 2e-6
+        # and the smooth limit is the same recursion exactly
+        _, _, R0, _ = tmm.reflection_from_top([x + 0j for x in n], d, lam)
+        assert np.max(np.abs(R0 - parratt(n, d, lam, [0.0] * (L + 1)))) < 1e-12
+
+
+def test_R7_debye_waller_loss_is_scalar_total_integrated_scatter():
+    """Scalar scattering theory (Bennett & Porteus, JOSA 51, 123 (1961); Carniglia, Opt. Eng. 18, 104 (1979)):
+    a rough interface scatters TIS_R = R0 (4 pi n1 s / lambda)^2 of the light in reflection and
+    TIS_T = T0 (2 pi (n1 - n2) s / lambda)^2 in transmission. The Debye-Waller jump loses exactly their sum
+    to second order in s."""
+    lam = np.array([980.0])
+    k0 = 2 * np.pi / 980.0
+    for n1, n2 in ((1.0, 3.5), (3.5, 2.9), (2.9, 3.5), (3.52, 1.46)):
+        R0 = ((n1 - n2) / (n1 + n2)) ** 2
+        T0 = 1 - R0
+        for sg in (0.2, 0.5, 1.0):
+            tis = R0 * (2 * k0 * n1 * sg) ** 2 + T0 * (k0 * (n1 - n2) * sg) ** 2
+            _, _, R, T = tmm.reflection_from_top([np.array([n1 + 0j]), np.array([n2 + 0j])], [], lam, [sg], "debye_waller")
+            assert abs((1 - R[0] - T[0]) / tis - 1) < 0.02 * (sg / 0.2) ** 2

@@ -1,6 +1,6 @@
 /* Help & Theory text for the "Help & Theory" tab. */
 window.ABOUT_HTML = `
-<p class="note"><b>Version 3.93</b> (December 2026). This tab is a short summary. The full <a href="docs/GAMMA-VCSEL_Manual.pdf" target="_blank" rel="noopener">user manual (PDF)</a> covers operation, the physics, assumptions and limitations in detail.</p>
+<p class="note"><b>Version 3.94</b> (December 2026). This tab is a short summary. The full <a href="docs/GAMMA-VCSEL_Manual.pdf" target="_blank" rel="noopener">user manual (PDF)</a> covers operation, the physics, assumptions and limitations in detail.</p>
 <h2>Getting started</h2>
 <p>The quickest start is <b>File ▸ Templates</b>, grouped by material system (GaAs, InP, GaN). Each template follows a published device, and its <b>Design Notes</b> tab gives
 the source paper, the published layer values, and every choice made where the paper is silent (for example spacer thicknesses solved to put the wells on a standing-wave peak).
@@ -80,8 +80,8 @@ The top of a stopband is very flat, so λ at R<sub>max</sub> can lie several nm 
 the standing wave sits mainly in the low-index layers at the short-wavelength side of the band and in the high-index layers at the long-wavelength side.
 The stopband center is the better measure of where a mirror is centered, and the laser locks to the cavity resonance, not to R<sub>max</sub>.</p>
 <h3>Parameter sweep</h3>
-<p>The <b>Gain &amp; Current</b> tab (optional, off by default) converts the threshold gain into threshold carrier density, current density and current with a gain curve for one quantum well (Coldren Tables 4.4 and 4.5, or your own fit), and gives first-order relaxation-resonance frequency, K-factor and intrinsic f<sub>3dB</sub> (Coldren Ch. 5). With it off nothing else changes. See manual Section 14.</p>
-<p><b>Interface roughness</b> (Results tab, optional, off by default) gives the interfaces an RMS roughness σ (e.g. from AFM), uniform or growing toward the top surface, with per-layer and per-group overrides. Each rough interface weakens its reflection (Debye–Waller: upper bound on the scattering loss; Névot–Croce: the no-loss limit), and the power removed appears as interface scattering in the internal loss. See manual Section 15.</p>
+<p>The <b>Gain &amp; Current</b> tab (optional, off by default) converts the threshold gain into threshold carrier density, current density and current with a gain curve for one quantum well (Coldren Tables 4.4 and 4.5, a fit to your own points, or custom fit parameters). Two routes: g(J), where J<sub>th</sub> = N<sub>w</sub>J<sub>w</sub>(g<sub>th</sub>), or g(N) with J<sub>w</sub> = qd(AN + BN² + CN³). Following Coldren, J = η<sub>i</sub>I/A is the current that reaches the wells, so I<sub>th</sub> = J<sub>th</sub>A/η<sub>i</sub>, with the same η<sub>i</sub> as the Results tab. An optional gain spectrum (measured CSV, or peak + FWHM) accounts for gain–mode detuning. The gain plot compares 1 to 7 wells in the same cavity, with Γ(N<sub>w</sub>) from a standing-wave roll-off (default) or linear in N<sub>w</sub>, as a quick screen before a full re-solve. It also gives first-order relaxation-resonance frequency, D- and K-factors and intrinsic f<sub>3dB</sub> (Coldren Ch. 5). The numbers reproduce Coldren's Table 5.1 VCSEL and Examples 4.7 and 4.8. With it off nothing else changes. See manual Section 14.</p>
+<p><b>Interface roughness</b> (Results tab, optional, off by default) gives the interfaces an RMS roughness σ (e.g. from AFM), uniform or growing toward the top surface, with per-layer and per-group overrides. Each rough interface weakens its reflection (Debye–Waller: upper bound on the scattering loss; Névot–Croce: the no-loss limit), and the power removed appears as interface scattering in the internal loss. The Debye–Waller loss matches the total integrated scatter of scalar scattering theory, and Névot–Croce matches the Parratt recursion used in X-ray reflectometry. See manual Section 15.</p>
 <p>The <b>Sweep</b> tab varies one input over a range and runs the full threshold analysis at every point: the repeats of a group (DBR pairs, wells),
 a layer's thickness, composition x or y, absorption or doping, the thickness scale of one group or of the whole stack (a growth-rate error), a group's grading thickness,
 the temperature or the design wavelength. An optional second input gives a family of curves (up to 8 values). Two results can be plotted at once (left and right axis);
@@ -180,8 +180,9 @@ Al-rich AlGaInP absorb much more than in GaAs. Holes: the GaAs value scaled by (
 nor is the near-band-edge (Urbach) absorption of heavily doped GaN, which matters below about 420 nm.</p>
 
 <h2>Planned</h2>
-<ul><li>Optional (switchable) scattering loss from interface roughness and carrier-induced absorption in the active region, if they can be modeled reliably.</li>
-<li>Phase 2: apertures (oxide / air), effective-index lateral modes, diffraction and scattering loss, 2D modal gain.</li>
-<li>User-defined gain spectra g(λ, N) (e.g. from Coldren &amp; Corzine or measurements). The engine already keeps the gain per active layer separate, so this can be added.</li>
+<ul><li>Phase 2: apertures (oxide / air), effective-index lateral modes, diffraction and scattering loss, 2D modal gain.</li>
+<li>Interface roughness: a correlation length (between the Debye–Waller and Névot–Croce limits) and roughness replicated from one interface to the next.</li>
+<li>Optional carrier-induced absorption (IVBA) in the active region, if it can be modeled reliably.</li>
+<li>Gain spectra that change with carrier density, g(λ, N) (today a gain spectrum has a fixed shape); more built-in gain curves, including other temperatures.</li>
 <li>More temperature-dependent materials; refine the nitride and InP free-carrier cross-sections (wavelength dependence, near-edge absorption of doped GaN).</li></ul>
 `;

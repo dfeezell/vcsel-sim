@@ -52,6 +52,18 @@ def test_n_route_with_abc_matches_coldren_example_4_8():
     assert th["J_w"] == pytest.approx(727, rel=5e-3)
 
 
+def test_n_route_multiwell_matches_coldren_example_4_7():
+    """Example 4.7: 5 x 8 nm GaAs/AlGaAs wells (Table 4.4 two-parameter fit g0N 2400, Ntr 2.6e18),
+    800 um x 3 um ridge, Gamma_xy 0.055, modal g_th 28.24 cm^-1, eta_i 0.75, B 1e-10, C 4e-30:
+    N_th = 3.22e18 cm^-3 and I_th = qV(BN^2 + CN^3)/eta_i = 24 mA (Auger share 11.4%)."""
+    cv = {"label": "ex 4.7", "N": (2.6, 0.0, 2400), "J": None, "well_nm": 8.0, "ref": "", "tm": False}
+    th = gain.threshold(28.24 / 0.055, 5, 8.0, cv, eta_i=0.75, area_um2=800 * 3, route="N", abc=(0, 1e-10, 4e-30))
+    assert th["N_th"] == pytest.approx(3.22e18, rel=1e-3)
+    assert th["I_th_mA"] == pytest.approx(24.0, rel=2e-3)
+    aug = 4e-30 * th["N_th"] ** 3 / (1e-10 * th["N_th"] ** 2 + 4e-30 * th["N_th"] ** 3)
+    assert aug == pytest.approx(0.114, abs=1e-3)
+
+
 def test_tm_curve_and_well_width_warnings():
     th = gain.threshold(1000, 2, 6.0, gain.curve({"key": "ingaas_inp_120A_t037"}))
     assert any("TM" in w for w in th["warnings"]) and any("thick" in w for w in th["warnings"])
