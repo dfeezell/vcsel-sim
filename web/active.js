@@ -165,10 +165,10 @@ function arPlots(am) {
     for (let k = 0; k <= 300; k++) { const x = Math.max(1e-6, top * k / 300); const v = g0 * Math.log((x + Js) / (Jtr + Js)); if (Number.isFinite(v) && v >= gmin) { xs.push(x); ys.push(v); } }
     tr.push({ x: xs, y: ys, name: routeN ? "g(N) per well" : "g(J) per well", line: { color: "#1f5fae", width: 2 } });
   }
-  if (xOp != null) tr.push({ x: [xOp], y: [t.g_peak ?? t.g_th], mode: "markers", name: t.spectrum && t.spectrum.mode !== "off" ? `threshold: g<sub>th</sub>/S = ${fmt(t.g_peak, 4)} cm⁻¹` : `threshold: g<sub>th</sub> = ${fmt(t.g_th, 4)} cm⁻¹`, marker: { color: "#d9480f", size: 10 } });
+  if (xOp != null) tr.push({ x: [xOp], y: [t.g_peak ?? t.g_th], mode: "markers", name: t.spectrum && t.spectrum.mode !== "off" ? `threshold: g<sub>th</sub>/S = ${fmt(t.g_peak, 4)} cm<sup>−1</sup>` : `threshold: g<sub>th</sub> = ${fmt(t.g_th, 4)} cm<sup>−1</sup>`, marker: { color: "#d9480f", size: 10 } });
   const ax = (title) => ({ title: { text: title }, showline: true, mirror: true, linecolor: "#444", ticks: "outside", gridcolor: "#eef1f5", zeroline: false });
   Plotly.react(g, tr, { font: PLOT_FONT, margin: { l: 64, r: 20, t: 30, b: 50 }, title: { text: routeN ? "Gain of one well vs carrier density" : "Gain of one well vs current density in that well", font: { size: 13 }, x: 0.01, xanchor: "left" },
-    xaxis: ax(routeN ? "Carrier density N (10¹⁸ cm⁻³)" : "Current density per well J<sub>w</sub> (A/cm²)"), yaxis: ax("Material gain (cm⁻¹)"),
+    xaxis: ax(routeN ? "Carrier density N (10<sup>18</sup> cm<sup>−3</sup>)" : "Current density per well J<sub>w</sub> (A/cm<sup>2</sup>)"), yaxis: ax("Material gain (cm<sup>−1</sup>)"),
     legend: { x: 0.99, xanchor: "right", y: 0.03, yanchor: "bottom", bgcolor: "rgba(255,255,255,0.85)" } }, PLOT_CONFIG);
   const cv = am.curves;
   if (!cv) { show(l, false); return; }
