@@ -11,7 +11,7 @@ function initActiveTab() {
   try { AR.cat = call("gain_catalog").curves; } catch (e) { AR.cat = []; toast(e.message, true); }
   const groups = {};
   for (const c of AR.cat) (groups[c.system] = groups[c.system] || []).push(c);
-  arEl("ar-curve").innerHTML = Object.entries(groups).map(([g, cs]) => `<optgroup label="${esc(g)}-based">${cs.map((c) => `<option value="${c.key}">${esc(c.label)}</option>`).join("")}</optgroup>`).join("")
+  arEl("ar-curve").innerHTML = Object.entries(groups).map(([g, cs]) => `<optgroup label="${esc(g)}-based">${cs.map((c) => `<option value="${c.key}">${esc(uniLabel(c.label))}</option>`).join("")}</optgroup>`).join("")
     + `<optgroup label="Other"><option value="custom">Custom (enter fit parameters)</option></optgroup>`;
   const all = ["ar-on", "ar-curve", "ar-jalt", "ar-route", "ar-spec-mode", "ar-shape", ...AR_NUM].map(arEl);
   all.forEach((el) => el.addEventListener("change", () => { arToDesign(); arSyncControls(); changed(); }));
@@ -99,7 +99,7 @@ function renderActive() {
   if (!on || !am || am.error) arSpecPlot(null);
   if (!on) { out.innerHTML = `<p class="note">Off. Tick <b>Use the active-region model</b> to turn the threshold gain into carrier density, current density and current with a gain curve for one quantum well (Coldren, Tables 4.4 and 4.5). Nothing on this tab changes any other result.</p>`; arPlots(null); return; }
   if (!am) { out.innerHTML = `<p class="note">Run the analysis (▶ Analyze) first.</p>`; arPlots(null); return; }
-  if (am.error) { out.innerHTML = `<p class="note" style="color:#c92a2a">${esc(am.error)}</p>`; arPlots(null); return; }
+  if (am.error) { out.innerHTML = `<p class="note" style="color:#c92a2a">${richText(am.error)}</p>`; arPlots(null); return; }
   const t = am.threshold, m = am.modulation || {};
   const rows = [
     ["Threshold", null],
@@ -132,11 +132,11 @@ function renderActive() {
     h += `<tr><td>${lab}</td><td class="n">${typeof v === "number" ? fmt(v, 5) : v == null ? "—" : v}</td><td>${u || ""}</td><td class="def">${def || ""}</td></tr>`;
   }
   h += `</tbody></table>`;
-  const notes = [...(t.warnings || [])];
+  const notes = (t.warnings || []).map(richText);
   if (!t.I_th_mA) notes.push("Enter an aperture diameter to get I<sub>th</sub> and the modulation estimate.");
   if (t.I_th_mA && !m.f_R_GHz) notes.push("Enter a bias above I<sub>th</sub> for f<sub>R</sub> and f<sub>3dB</sub> at that current.");
   if (!t.a) notes.push("This curve has no carrier-density fit, so there is no differential gain or modulation estimate.");
-  h += `<p class="note">Curve: <b>${esc(t.label)}</b>${t.J_kind ? `; current fit: ${esc(t.J_kind)}` : ""}. ${esc(t.ref)}. η<sub>i</sub> = ${fmt(t.eta_i, 3)}. Assumes ${t.n_wells} identical, equally pumped wells, ${t.spectrum && t.spectrum.mode !== "off" ? "a gain spectrum of fixed shape" : "the mode at the gain peak"}, uniform current and no heating; the modulation numbers are intrinsic upper bounds (no self-heating, transport or parasitics).</p>`;
+  h += `<p class="note">Curve: <b>${richText(t.label)}</b>${t.J_kind ? `; current fit: ${richText(t.J_kind)}` : ""}. ${richText(t.ref)}. η<sub>i</sub> = ${fmt(t.eta_i, 3)}. Assumes ${t.n_wells} identical, equally pumped wells, ${t.spectrum && t.spectrum.mode !== "off" ? "a gain spectrum of fixed shape" : "the mode at the gain peak"}, uniform current and no heating; the modulation numbers are intrinsic upper bounds (no self-heating, transport or parasitics).</p>`;
   if (notes.length) h += `<p class="note" style="color:#c92a2a">${notes.join(" ")}</p>`;
   out.innerHTML = h;
   arPlots(am); arSpecPlot(am);

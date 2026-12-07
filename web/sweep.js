@@ -403,9 +403,9 @@ function swCSV() {
 
 /* ---- init -------------------------------------------------------------- */
 function initSweepTab() {
-  const opts = SW_PARAMS.map((p) => `<option value="${p.k}">${esc(p.label)}</option>`).join("");
+  const opts = SW_PARAMS.map((p) => `<option value="${p.k}">${esc(uniLabel(htmlToUni(p.label)))}</option>`).join("");
   $("#sw-param").innerHTML = opts; $("#sw-param2").innerHTML = `<option value="">none</option>` + opts;
-  const outs = SW_OUT.map(([k, l, u]) => `<option value="${k}">${l.replace(/<sub>(.*?)<\/sub>/g, "$1")}${u ? ` (${u})` : ""}</option>`).join("");
+  const outs = SW_OUT.map(([k, l, u]) => `<option value="${k}">${htmlToUni(l)}${u ? ` (${u})` : ""}</option>`).join("");
   $("#sw-y1").innerHTML = outs; $("#sw-y2").innerHTML = `<option value="">none</option>` + outs;
   $("#sw-y1").value = "threshold_gain"; $("#sw-y2").value = "slope_top";
   for (const w of ["", "2"]) {

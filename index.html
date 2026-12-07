@@ -10,7 +10,7 @@
 <meta name="description" content="Browser-based 1D transfer-matrix VCSEL design tool: layer stacks, threshold gain, standing-wave field, mirror reflectance.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="web/app.css?v=3.83">
+<link rel="stylesheet" href="web/app.css?v=3.84">
 <script src="https://cdn.jsdelivr.net/npm/plotly.js-dist-min@2.35.2/plotly.min.js"></script>
 <script src="https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js"></script>
 </head>
@@ -248,7 +248,7 @@
       <div class="plot-opts">
         <label title="How round-trip fractions are turned into losses per length and mirror reflectances">Round trip → per length
           <select id="rt-model"><option value="exact" selected>Exact, exponential</option><option value="linear">Linear, small-argument (as Vertical)</option></select></label>
-        <label title="Energy weighting of the confinement factor Γ (and so of L_E, α_i and α_m per length). Dispersive is consistent with the photon lifetime and the rate equations; n² ignores material dispersion (common textbook form, as Vertical).">Γ weighting
+        <label title="Energy weighting of the confinement factor Γ (and so of the energy length, αᵢ and αₘ per length). Dispersive is consistent with the photon lifetime and the rate equations; n² ignores material dispersion (common textbook form, as Vertical).">Γ weighting
           <select id="gamma-model"><option value="dispersive" selected>Dispersive: n × group index</option><option value="nondispersive">Non-dispersive: n² (as Vertical)</option></select></label>
         <label><input type="checkbox" id="res-vertical"> Show Vertical-convention column</label>
         <label><span>Internal efficiency η<sub>i</sub></span> <input type="number" id="eta-i" value="0.8" min="0" max="1" step="0.01"></label>
@@ -269,12 +269,12 @@
         <label title="Off: nothing on this tab affects any other result. On: the threshold gain from the optical solution is converted to current with the gain curve below."><input type="checkbox" id="ar-on"> <b>Use the active-region model</b></label>
         <label>Gain curve (one well) <select id="ar-curve"></select></label>
         <label id="ar-jalt-l">Current fit <select id="ar-jalt"><option value="J">default</option><option value="J_alt">radiative only</option></select></label>
-        <label title="J route: current from the gain-vs-current fit. N route: carrier density from the gain-vs-carrier-density fit, then J = q N_w d (AN + BN² + CN³)/η_i.">Route <select id="ar-route"><option value="J">from g(J) fit</option><option value="N">from g(N) fit + A, B, C</option></select></label>
+        <label title="J route: current from the gain-vs-current fit. N route: carrier density from the gain-vs-carrier-density fit, then J = q N d (AN + BN² + CN³)/ηᵢ for N wells of thickness d.">Route <select id="ar-route"><option value="J">from g(J) fit</option><option value="N">from g(N) fit + A, B, C</option></select></label>
       </div>
       <div class="plot-opts" id="ar-custom" style="display:none">
         <b>Custom curve</b>
-        <label>N<sub>tr</sub> <input type="number" id="ar-ntr" step="any" style="width:64px"></label><label>N<sub>s</sub> <input type="number" id="ar-ns" step="any" style="width:64px"></label><label>g<sub>0N</sub> <input type="number" id="ar-g0n" step="any" style="width:70px"></label><span class="hint">(10¹⁸ cm⁻³, cm⁻¹)</span>
-        <label>J<sub>tr</sub> <input type="number" id="ar-jtr" step="any" style="width:64px"></label><label>J<sub>s</sub> <input type="number" id="ar-js" step="any" style="width:64px"></label><label>g<sub>0J</sub> <input type="number" id="ar-g0j" step="any" style="width:70px"></label><span class="hint">(A/cm², cm⁻¹; leave a set blank if unknown, N<sub>s</sub> or J<sub>s</sub> blank = two-parameter)</span>
+        <label><span>N<sub>tr</sub></span> <input type="number" id="ar-ntr" step="any" style="width:64px"></label><label><span>N<sub>s</sub></span> <input type="number" id="ar-ns" step="any" style="width:64px"></label><label><span>g<sub>0N</sub></span> <input type="number" id="ar-g0n" step="any" style="width:70px"></label><span class="hint">(10¹⁸ cm⁻³, cm⁻¹)</span>
+        <label><span>J<sub>tr</sub></span> <input type="number" id="ar-jtr" step="any" style="width:64px"></label><label><span>J<sub>s</sub></span> <input type="number" id="ar-js" step="any" style="width:64px"></label><label><span>g<sub>0J</sub></span> <input type="number" id="ar-g0j" step="any" style="width:70px"></label><span class="hint">(A/cm², cm⁻¹; leave a set blank if unknown, N<sub>s</sub> or J<sub>s</sub> blank = two-parameter)</span>
         <label>Well <input type="number" id="ar-wellnm" step="any" style="width:56px"> nm</label>
         <button class="btn sm" id="ar-fit-open" title="Fit the parameters to measured or simulated gain points">Fit from points…</button>
       </div>
@@ -288,16 +288,16 @@
         <b>Recombination</b> <label>A <input type="number" id="ar-a" step="any" style="width:80px"> s⁻¹</label><label>B <input type="number" id="ar-b" step="any" style="width:80px"> cm³/s</label><label>C <input type="number" id="ar-c" step="any" style="width:80px"> cm⁶/s</label>
       </div>
       <div class="plot-opts">
-        <label title="Fraction of the terminal current that reaches the wells (Coldren Table 5.1 uses 0.8). The same η_i as on the Results tab: changing it here changes it there.">Injection efficiency η<sub>i</sub> <input type="number" id="ar-eta" value="0.8" min="0" max="1" step="0.01" style="width:60px"></label>
+        <label title="Fraction of the terminal current that reaches the wells (Coldren Table 5.1 uses 0.8). The same ηᵢ as on the Results tab: changing it here changes it there."><span>Injection efficiency η<sub>i</sub></span> <input type="number" id="ar-eta" value="0.8" min="0" max="1" step="0.01" style="width:60px"></label>
         <label title="Current aperture diameter (area πD²/4); current assumed uniform">Aperture diameter <input type="number" id="ar-d" step="any" style="width:60px"> µm</label>
         <label title="Operating current for the modulation estimate">Bias <input type="number" id="ar-bias" step="any" style="width:60px"> mA</label>
         <label title="Gain compression factor (Coldren Table 5.1: 1.5×10⁻¹⁷ cm³)">ε <input type="number" id="ar-eps" value="1.5e-17" step="any" style="width:80px"> cm³</label>
-        <label title="Damping offset γ₀ (Coldren Eq. 5.53); 0 neglects it">γ<sub>0</sub> <input type="number" id="ar-g0" value="0" step="any" style="width:60px"> ns⁻¹</label>
+        <label title="Damping offset γ₀ (Coldren Eq. 5.53); 0 neglects it"><span>γ<sub>0</sub></span> <input type="number" id="ar-g0" value="0" step="any" style="width:60px"> ns⁻¹</label>
         <span class="spacer"></span>
         <button class="btn sm" id="ar-csv">CSV</button>
       </div>
       <div class="plot-opts" id="ar-spec-row">
-        <label title="Off: the mode sits on the gain peak (best case). Otherwise the mode sees S × peak gain, so the wells must reach g_th / S at the peak.">Gain spectrum <select id="ar-spec-mode"><option value="off">off (mode at the gain peak)</option><option value="measured">measured (load CSV)</option><option value="shape">peak + FWHM</option></select></label>
+        <label title="Off: the mode sits on the gain peak (best case). Otherwise the mode sees S × peak gain, so the wells must reach gₜₕ/S at the peak.">Gain spectrum <select id="ar-spec-mode"><option value="off">off (mode at the gain peak)</option><option value="measured">measured (load CSV)</option><option value="shape">peak + FWHM</option></select></label>
         <span id="ar-spec-meas"><button class="btn sm" id="ar-spec-load" title="Two columns: wavelength (nm), gain (any unit; normalized to its maximum)">Load CSV…</button><input type="file" id="ar-spec-file" accept=".csv,.txt,.dat,.tsv" hidden> <span id="ar-spec-name" class="hint"></span></span>
         <span id="ar-spec-shape"><label>Peak <input type="number" id="ar-peak" step="any" style="width:70px"> nm</label> <label>FWHM <input type="number" id="ar-fwhm" step="any" style="width:56px"> nm</label> <label><select id="ar-shape"><option value="parabolic">parabolic</option><option value="lorentzian">Lorentzian</option></select></label></span>
         <span id="ar-spec-t"><label title="Optional: how fast the gain peak moves with temperature (≈0.3 nm/K for GaAs-based wells); blank = no shift">Peak shift <input type="number" id="ar-dldt" step="any" style="width:56px"> nm/K</label> <label>at <input type="number" id="ar-tref" step="any" value="23" style="width:50px"> °C</label></span>
@@ -358,12 +358,12 @@
 </dialog>
 <div id="toast" class="toast"></div>
 
-<script src="web/about.js?v=3.83"></script>
-<script src="web/stackviz.js?v=3.83"></script>
-<script src="web/app.js?v=3.83"></script>
-<script src="web/editor.js?v=3.83"></script>
-<script src="web/sweep.js?v=3.83"></script>
-<script src="web/active.js?v=3.83"></script>
-<script src="web/retarget.js?v=3.83"></script>
+<script src="web/about.js?v=3.84"></script>
+<script src="web/stackviz.js?v=3.84"></script>
+<script src="web/app.js?v=3.84"></script>
+<script src="web/editor.js?v=3.84"></script>
+<script src="web/sweep.js?v=3.84"></script>
+<script src="web/active.js?v=3.84"></script>
+<script src="web/retarget.js?v=3.84"></script>
 </body>
 </html>

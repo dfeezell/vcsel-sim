@@ -394,6 +394,15 @@ function subSVG(s) {
 const LABEL_RE = /([A-Z][a-z]?)(x|y|\d*\.?\d+-x|\d*\.?\d+)(?=[A-Z(\s\/,]|$)/g;
 const UNI_SUB = { 0: "₀", 1: "₁", 2: "₂", 3: "₃", 4: "₄", 5: "₅", 6: "₆", 7: "₇", 8: "₈", 9: "₉", "-": "₋", x: "ₓ", y: "ᵧ" };
 function uniLabel(s) { return String(s).replace(LABEL_RE, (m, el, c) => el + [...c].map((ch) => UNI_SUB[ch] ?? ch).join("")); }
+// <sub>..</sub> in a label as Unicode subscripts, for <option> text (letters without a Unicode subscript stay plain)
+const UNI_SUB_ALL = Object.assign({}, UNI_SUB, { a: "ₐ", e: "ₑ", h: "ₕ", i: "ᵢ", j: "ⱼ", k: "ₖ", l: "ₗ", m: "ₘ", n: "ₙ", o: "ₒ", p: "ₚ", r: "ᵣ", s: "ₛ", t: "ₜ", u: "ᵤ", v: "ᵥ", "+": "₊", "(": "₍", ")": "₎" });
+function htmlToUni(s) {
+  return String(s).replace(/<sub>(.*?)<\/sub>/g, (m, c) => ([...c].every((ch) => UNI_SUB_ALL[ch]) ? [...c].map((ch) => UNI_SUB_ALL[ch]).join("") : c)).replace(/<[^>]+>/g, "");
+}
+// engine text (labels, references, warnings) as HTML: alloy and compound subscripts, x_ab -> x<sub>ab</sub>, ^n -> <sup>n</sup>
+function richText(s) {
+  return subHTML(String(s ?? "")).replace(/([A-Za-zαβγδεηκλτνωΓ])_\{?([A-Za-z0-9,]+)\}?/g, "$1<sub>$2</sub>").replace(/\^(−?-?\d+)/g, "<sup>$1</sup>");
+}
 function labelHTML(s) { return esc(s).replace(LABEL_RE, (m, el, c) => `${el}<sub>${c.replace("-", "−")}</sub>`); }
 function matText(L) {
   if (isGradedLayer(L)) {
@@ -1060,7 +1069,7 @@ function renderResults() {
     }
   }
   h += `<tr class="sec"><td colspan="${showV ? 5 : 4}">Internal loss by region (fraction per round trip)</td></tr>`;
-  for (const b of r.loss_breakdown) h += `<tr><td>${esc(b.region)}</td><td class="n">${fmt(b.rt_loss, 5)}</td><td></td>${showV ? "<td></td>" : ""}<td class="def">${fmt(b.alpha_cm, 4)} cm⁻¹ of α<sub>i</sub></td></tr>`;
+  for (const b of r.loss_breakdown) h += `<tr><td>${subHTML(b.region)}</td><td class="n">${fmt(b.rt_loss, 5)}</td><td></td>${showV ? "<td></td>" : ""}<td class="def">${fmt(b.alpha_cm, 4)} cm⁻¹ of α<sub>i</sub></td></tr>`;
   h += roughnessRows(r, showV ? 5 : 4);
   h += `<tr class="sec"><td colspan="${showV ? 5 : 4}">Transfer matrix at λ<sub>las</sub> (characteristic [E,H] matrix, substrate → top${r.roughness_model ? ", smooth interfaces" : ""})</td></tr>`;
   ["m11", "m12", "m21", "m22"].forEach((m, i) => {
