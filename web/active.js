@@ -217,11 +217,11 @@ function arWellsPlot(el, am, view) {
   el._autoLegend = false;                                  // one-row legend under the plot
   const ys = tr.flatMap((x) => x.y).filter(Number.isFinite), ymax = Math.max(...ys, modal ? W.loss_modal : 0);
   const ytitle = modal ? "Modal gain Γg (cm⁻¹)" : "Material gain g (cm⁻¹)";
-  Plotly.react(el, tr, { font: PLOT_FONT, margin: { l: 70, r: 16, t: 30, b: 86 }, annotations, shapes, showlegend: true,
+  tr.forEach((x) => { x.showlegend = false; });            // legend is HTML under the plot (wraps at any zoom)
+  Plotly.react(el, tr, { font: PLOT_FONT, margin: { l: 70, r: 16, t: 30, b: 50 }, annotations, shapes, showlegend: false,
     title: { text: modal ? "Modal gain vs current density" : `Material gain per well${det}`, font: { size: 13 }, x: 0.01, xanchor: "left" },
     xaxis: { ...ax("Current density reaching the wells J (A/cm²)"), range: [0, W.J_max] },
-    yaxis: { ...ax(ytitle), title: { text: ytitle, standoff: 6 }, automargin: true, range: [Math.min(0, -0.15 * ymax), 1.08 * ymax] },
-    legend: { orientation: "h", x: 0.5, xanchor: "center", y: -0.3, yanchor: "top", font: { size: 11 }, itemwidth: 30 } }, PLOT_CONFIG);
+    yaxis: { ...ax(ytitle), title: { text: ytitle, standoff: 6 }, automargin: true, range: [Math.min(0, -0.15 * ymax), 1.08 * ymax] } }, PLOT_CONFIG);
 }
 
 // compact table under the wells plot: N_w, Gamma, peak gain per well, J_th
@@ -233,7 +233,8 @@ function arWellsTable(am) {
   const how = W.rolloff ? `Γ from the standing-wave roll-off (pitch ${fmt(cm.pitch_nm, 4)} nm, ${Math.abs(cm.offset_nm) < 0.05 ? "wells centered on the |E|<sup>2</sup> peak" : `wells centered ${Math.abs(cm.offset_nm).toPrecision(3)} nm from the |E|<sup>2</sup> peak`}); exact only for the design's ${t.n_wells}.`
     : `Γ linear: N<sub>w</sub>Γ<sub>1</sub>, Γ<sub>1</sub> = ${W.gamma_1.toPrecision(3)}.`;
   box.style.display = "";
-  box.innerHTML = `<table class="nw-table"><thead><tr><th>N<sub>w</sub></th><th>Γ</th><th>g<sub>peak</sub> per well (cm⁻¹)</th><th>J<sub>th</sub> (A/cm²)</th></tr></thead><tbody>`
+  const leg = `<div class="nw-legend">${W.curves.map((c) => `<span><i style="background:${AR_NW_COLORS[(c.n_wells - 1) % AR_NW_COLORS.length]}${c.design ? ";height:4px" : ""}"></i><span>N<sub>w</sub> = ${c.n_wells}${c.design ? " (design)" : ""}</span></span>`).join("")}</div>`;
+  box.innerHTML = leg + `<table class="nw-table"><thead><tr><th>N<sub>w</sub></th><th>Γ</th><th>g<sub>peak</sub> per well (cm⁻¹)</th><th>J<sub>th</sub> (A/cm²)</th></tr></thead><tbody>`
     + W.thresholds.map((x) => `<tr${x.design ? ' class="design"' : ""}${W.best_whole && x.n_wells === W.best_whole.n_wells ? ' title="lowest J_th"' : ""}><td style="text-align:left"><span class="sw" style="background:${AR_NW_COLORS[(x.n_wells - 1) % AR_NW_COLORS.length]}${x.design ? ";height:5px" : ""}"></span>${x.n_wells}${x.design ? " (design)" : ""}${W.best_whole && x.n_wells === W.best_whole.n_wells ? " ★" : ""}</td><td>${x.gamma.toPrecision(3)}</td><td>${Math.round(x.g_peak)}</td><td>${Number.isFinite(x.J_th) ? Number(x.J_th.toPrecision(4)).toLocaleString("en-US") : "—"}</td></tr>`).join("")
     + `</tbody></table><p class="hint">${how} ★ lowest J<sub>th</sub>.</p>`;
 }

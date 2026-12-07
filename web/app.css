@@ -367,5 +367,8 @@ body.is-busy, body.is-busy * { cursor: progress !important; }
 .nw-table th { font-weight: 600; color: #495057; }
 .nw-table tr.design td { font-weight: 700; background: #f8f9fa; }
 .nw-table .sw { display: inline-block; width: 14px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 6px; }
+.nw-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 14px; font-size: 12px; margin: 2px 8px 4px; color: #343a40; }
+.nw-legend > span { white-space: nowrap; display: inline-flex; align-items: center; }
+.nw-legend i { display: inline-block; width: 22px; height: 2px; border-radius: 1px; margin-right: 5px; }
 #ar-nw-table .hint { text-align: center; margin: 2px 0 0; }
 #ar-out .res-table { margin-bottom: 4px; }
