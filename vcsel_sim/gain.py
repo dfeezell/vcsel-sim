@@ -175,6 +175,13 @@ def threshold(g_th, n_wells, well_nm, cv, eta_i=0.8, diameter_um=None, area_um2=
         if not N:
             raise ValueError("This gain curve has no carrier-density fit, so the N route is not available.")
         A, B, C = (abc or (0.0, 0.0, 0.0))
+        out["abc"] = [A, B, C]
+        if not (A > 0 or B > 0 or C > 0):
+            # without recombination coefficients N_th cannot be turned into a current: report N only
+            out["warnings"].append("The g(N) route needs the recombination coefficients A, B and C to turn N_th "
+                                   "into current; enter them (or use the g(J) route).")
+            out["needs_abc"] = True
+            return out
         d = well_nm * 1e-7
         Jw = Q * d * (A * Nth + B * Nth ** 2 + C * Nth ** 3)
         Jtr_w = Q * d * (A * N[0] * 1e18 + B * (N[0] * 1e18) ** 2 + C * (N[0] * 1e18) ** 3)

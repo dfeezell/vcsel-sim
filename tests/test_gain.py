@@ -98,3 +98,13 @@ def test_detuning_raises_threshold_current_through_peak_gain():
     assert t1["J_th"] > t0["J_th"] and t1["a"] == pytest.approx(S * t1["a_peak"])
     cv = gain.curve({"key": "ingaas_gaas_80A"})
     assert t1["J_th"] == pytest.approx(gain.threshold(t0["g_th"] / S, t0["n_wells"], t0["well_nm"], cv)["J_th"])
+
+
+def test_N_route_without_abc_reports_density_only():
+    """The g(N) route with A = B = C = 0 cannot give a current: N_th is reported, no I_th, and it says why."""
+    from vcsel_sim import gain
+    cv = gain.curve({"key": "ingan_25A_farrell"})
+    th = gain.threshold(1200.0, 5, 3.0, cv, eta_i=0.8, diameter_um=10, route="N", abc=(0.0, 0.0, 0.0))
+    assert th["N_th"] > 0 and th.get("needs_abc")
+    assert "I_th_mA" not in th and "J_th" not in th
+    assert any("A, B and C" in w for w in th["warnings"])

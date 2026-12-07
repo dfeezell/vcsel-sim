@@ -133,7 +133,7 @@ function renderActive() {
   }
   h += `</tbody></table>`;
   const notes = (t.warnings || []).map(richText);
-  if (!t.I_th_mA) notes.push("Enter an aperture diameter to get I<sub>th</sub> and the modulation estimate.");
+  if (!t.needs_abc && !t.area_um2) notes.push("Enter an aperture diameter to get I<sub>th</sub> and the modulation estimate.");
   if (t.I_th_mA && !m.f_R_GHz) notes.push("Enter a bias above I<sub>th</sub> for f<sub>R</sub> and f<sub>3dB</sub> at that current.");
   if (!t.a) notes.push("This curve has no carrier-density fit, so there is no differential gain or modulation estimate.");
   h += `<p class="note">Curve: <b>${richText(t.label)}</b>${t.J_kind ? `; current fit: ${richText(t.J_kind)}` : ""}. ${richText(t.ref)}. η<sub>i</sub> = ${fmt(t.eta_i, 3)}. Assumes ${t.n_wells} identical, equally pumped wells, ${t.spectrum && t.spectrum.mode !== "off" ? "a gain spectrum of fixed shape" : "the mode at the gain peak"}, uniform current and no heating; the modulation numbers are intrinsic upper bounds (no self-heating, transport or parasitics).</p>`;
@@ -150,22 +150,25 @@ function arPlots(am) {
   const t = am.threshold, key = arEl("ar-curve").value;
   // gain per well versus current density per well, with the operating point
   const c = AR.cat.find((x) => x.key === key);
+  const routeN = t.route === "N";
   let J = null;
-  if (key === "custom") { const a = S.design.active_region.curve.custom; J = a.J; }
-  else if (c) J = (arEl("ar-jalt").value === "J_alt" && c.J_alt) ? c.J_alt : c.J;
+  if (key === "custom") { const a = S.design.active_region.curve.custom; J = routeN ? a.N : a.J; }
+  else if (c) J = routeN ? c.N : ((arEl("ar-jalt").value === "J_alt" && c.J_alt) ? c.J_alt : c.J);
+  // N route: plot gain versus carrier density (10^18 cm^-3), with the operating point at N_th
+  const xOp = routeN ? (t.N_th != null ? t.N_th / 1e18 : null) : t.J_w;
   const tr = [];
-  if (J) {
+  if (J && xOp != null) {
     const [Jtr, Js0, g0] = J.length === 3 ? J : [J[0], 0, J[1]];
-    const Js = Js0 || 0, top = Math.max(3 * t.J_w, 4 * Jtr);
+    const Js = Js0 || 0, top = Math.max(3 * xOp, 4 * Jtr);
     const xs = [], ys = [];
     const gmax = g0 * Math.log((top + Js) / (Jtr + Js)), gmin = -0.5 * Math.max(gmax, t.g_peak ?? t.g_th);   // show the curve from just below transparency
     for (let k = 0; k <= 300; k++) { const x = Math.max(1e-6, top * k / 300); const v = g0 * Math.log((x + Js) / (Jtr + Js)); if (Number.isFinite(v) && v >= gmin) { xs.push(x); ys.push(v); } }
-    tr.push({ x: xs, y: ys, name: "g(J) per well", line: { color: "#1f5fae", width: 2 } });
+    tr.push({ x: xs, y: ys, name: routeN ? "g(N) per well" : "g(J) per well", line: { color: "#1f5fae", width: 2 } });
   }
-  tr.push({ x: [t.J_w], y: [t.g_peak ?? t.g_th], mode: "markers", name: t.spectrum && t.spectrum.mode !== "off" ? `threshold: g<sub>th</sub>/S = ${fmt(t.g_peak, 4)} cm⁻¹` : `threshold: g<sub>th</sub> = ${fmt(t.g_th, 4)} cm⁻¹`, marker: { color: "#d9480f", size: 10 } });
+  if (xOp != null) tr.push({ x: [xOp], y: [t.g_peak ?? t.g_th], mode: "markers", name: t.spectrum && t.spectrum.mode !== "off" ? `threshold: g<sub>th</sub>/S = ${fmt(t.g_peak, 4)} cm⁻¹` : `threshold: g<sub>th</sub> = ${fmt(t.g_th, 4)} cm⁻¹`, marker: { color: "#d9480f", size: 10 } });
   const ax = (title) => ({ title: { text: title }, showline: true, mirror: true, linecolor: "#444", ticks: "outside", gridcolor: "#eef1f5", zeroline: false });
-  Plotly.react(g, tr, { font: PLOT_FONT, margin: { l: 64, r: 20, t: 30, b: 50 }, title: { text: "Gain of one well vs current density in that well", font: { size: 13 }, x: 0.01, xanchor: "left" },
-    xaxis: ax("Current density per well J<sub>w</sub> (A/cm²)"), yaxis: ax("Material gain (cm⁻¹)"),
+  Plotly.react(g, tr, { font: PLOT_FONT, margin: { l: 64, r: 20, t: 30, b: 50 }, title: { text: routeN ? "Gain of one well vs carrier density" : "Gain of one well vs current density in that well", font: { size: 13 }, x: 0.01, xanchor: "left" },
+    xaxis: ax(routeN ? "Carrier density N (10¹⁸ cm⁻³)" : "Current density per well J<sub>w</sub> (A/cm²)"), yaxis: ax("Material gain (cm⁻¹)"),
     legend: { x: 0.99, xanchor: "right", y: 0.03, yanchor: "bottom", bgcolor: "rgba(255,255,255,0.85)" } }, PLOT_CONFIG);
   const cv = am.curves;
   if (!cv) { show(l, false); return; }
