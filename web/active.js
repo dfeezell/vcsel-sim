@@ -120,8 +120,6 @@ function renderActive() {
     ["Transparency current I<sub>tr</sub>", t.I_tr_mA, "mA", "J<sub>tr</sub> A / η<sub>i</sub>"],
     ["Threshold current I<sub>th</sub>", t.I_th_mA, "mA", "J<sub>th</sub> A / η<sub>i</sub>, A = πD²/4 (uniform current)"],
     ...((W) => W ? [
-      ["Γ for 1, 2, 3 … wells", W.thresholds.map((x) => `${x.n_wells}: ${x.gamma.toPrecision(3)}`).join(", "), "", W.rolloff ? `standing-wave roll-off (pitch ${fmt(W.confinement_model.pitch_nm, 4)} nm, ${Math.abs(W.confinement_model.offset_nm) < 0.05 ? "wells centered on the |E|<sup>2</sup> peak" : `wells centered ${Math.abs(W.confinement_model.offset_nm).toPrecision(3)} nm from the |E|<sup>2</sup> peak`}); exact only at the design's ${t.n_wells}` : `linear: Γ = N<sub>w</sub>Γ<sub>1</sub>, Γ<sub>1</sub> = ${W.gamma_1.toPrecision(3)}`],
-      ["J<sub>th</sub> for 1, 2, 3 … wells", W.thresholds.map((x) => `${x.n_wells}: ${Number.isFinite(x.J_th) ? x.J_th.toPrecision(4) : "—"}`).join(", "), "A/cm²", `design (${t.n_wells} wells): ${fmt(t.J_th, 4)} A/cm²`],
       ...(W.best_whole ? [["Lowest-J<sub>th</sub> whole number of wells", W.best_whole.n_wells, "", `searched 1–12 wells with the ${W.rolloff ? "roll-off" : "linear"} Γ; J<sub>th</sub> = ${fmt(W.best_whole.J_th, 4)} A/cm²`]] : []),
       ...(W.optimum_linear ? [["Optimum N<sub>w,opt</sub> with linear Γ (continuous)", W.optimum_linear.n_wells, "", `each well at its highest gain per unit current (tangent from the origin); reference value, ignores the roll-off`]] : [])] : [])(arWells(am)),
     ["Slope efficiency (total)", t.slope_W_per_A, "W/A", "η<sub>i</sub> × (output / total round-trip loss) × hν/q"],
@@ -152,12 +150,13 @@ function renderActive() {
 function arPlots(am) {
   const g = arEl("plot-ar-gain"), l = arEl("plot-ar-li");
   const show = (el, on) => { el.parentElement.style.display = on ? "" : "none"; if (!on) Plotly.purge(el); };
-  if (!am || !am.threshold) { show(g, false); show(l, false); return; }
+  if (!am || !am.threshold) { show(g, false); show(l, false); arWellsTable(null); return; }
   show(g, true);
   const t = am.threshold, key = arEl("ar-curve").value;
   const view = arEl("ar-gview").value;
   arEl("ar-gview").querySelectorAll("option").forEach((o) => { if (o.value !== "single") o.disabled = !am.wells; });
   arEl("ar-gmodel-l").style.display = view !== "single" && am.wells ? "" : "none";
+  arWellsTable(view !== "single" && am.wells ? am : null);
   if (view !== "single" && am.wells) { arWellsPlot(g, am, view); arLIPlot(l, am, show); return; }
   g._autoLegend = false;
   // gain per well versus current density per well, with the operating point
@@ -199,24 +198,51 @@ function arWellsPlot(el, am, view) {
   const det = W.S !== 1 ? " at λ<sub>las</sub>" : "";
   const tr = [];
   W.curves.forEach((c, i) => {
-    tr.push({ x: c.J, y: modal ? c.modal : c.g_mode, mode: "lines", name: `N<sub>w</sub> = ${c.n_wells}${c.design ? " (design)" : ""}, Γ = ${c.gamma.toPrecision(3)}`,
+    tr.push({ x: c.J, y: modal ? c.modal : c.g_mode, mode: "lines", name: `N<sub>w</sub> = ${c.n_wells}${c.design ? " (design)" : ""}`, showlegend: false,
       line: c.design ? { color: "#d9480f", width: 3.2 } : { color: AR_NW_COLORS[i % AR_NW_COLORS.length], width: 1.6 }, legendrank: c.design ? 1 : 10 + c.n_wells,
       hovertemplate: `N<sub>w</sub> = ${c.n_wells}<br>J = %{x:.4g} A/cm²<br>${modal ? "Γg" : "g"} = %{y:.4g} cm⁻¹<extra></extra>` });
   });
   const th = W.thresholds.filter((x) => Number.isFinite(x.J_th) && x.J_th <= W.J_max);
-  tr.push({ x: th.map((x) => x.J_th), y: th.map((x) => (modal ? W.loss_modal : x.g_mode)), mode: "markers", name: "threshold of each N<sub>w</sub>",
+  tr.push({ x: th.map((x) => x.J_th), y: th.map((x) => (modal ? W.loss_modal : x.g_mode)), mode: "markers", name: "threshold of each N<sub>w</sub>", showlegend: false,
     marker: { color: th.map((x) => (x.design ? "#d9480f" : "#1f5fae")), size: th.map((x) => (x.design ? 11 : 7)), line: { color: "#fff", width: 1 } },
     hovertemplate: "J<sub>th</sub> = %{x:.4g} A/cm²<extra></extra>" });
   const shapes = [];
   if (modal) shapes.push({ type: "line", xref: "paper", x0: 0, x1: 1, y0: W.loss_modal, y1: W.loss_modal, line: { color: "#495057", dash: "dash", width: 1.2 } });
   const ax = (title) => ({ title: { text: title }, showline: true, mirror: true, linecolor: "#444", ticks: "outside", gridcolor: "#eef1f5", zeroline: true, zerolinecolor: "#ced4da" });
-  el._autoLegend = true;                                   // legend in the emptiest corner
+  el._autoLegend = false;
+  // small N_w label at the right end of each curve (no legend; Gamma and J_th are in the table below)
+  const ys0 = tr.flatMap((x) => x.y).filter(Number.isFinite), ymax0 = Math.max(...ys0, modal ? W.loss_modal : 0);
+  const ends = W.curves.filter((c) => c.J.length).map((c) => {
+    const k = c.J.length - 1;
+    return { c, x: Math.min(c.J[k], W.J_max), y: (modal ? c.modal : c.g_mode)[k] };
+  }).sort((a, b) => a.y - b.y);
+  const gap = 0.055 * 1.23 * ymax0;                       // keep end labels about one text line apart
+  for (let i = 1; i < ends.length; i++) ends[i].ly = Math.max(ends[i].y, (ends[i - 1].ly ?? ends[i - 1].y) + gap);
+  if (ends.length) ends[0].ly = ends[0].y;
+  const top = 1.08 * ymax0, over = Math.max(0, ends.length ? ends[ends.length - 1].ly - top : 0);
+  const annotations = ends.map((e) => ({ x: e.x, y: e.ly - over, text: `${e.c.n_wells}`, showarrow: false, xanchor: "left", xshift: 4,
+    font: { size: 11, color: e.c.design ? "#d9480f" : "#1f3a5f" } }));
+  annotations.push({ xref: "paper", yref: "paper", x: 1, y: 1, xanchor: "left", yanchor: "bottom", xshift: 1, yshift: 9, text: "N<sub>w</sub>", showarrow: false, font: { size: 11, color: "#495057" } });
   const ys = tr.flatMap((x) => x.y).filter(Number.isFinite), ymax = Math.max(...ys, modal ? W.loss_modal : 0);
-  Plotly.react(el, tr, { font: PLOT_FONT, margin: { l: 64, r: 20, t: 30, b: 50 },
+  Plotly.react(el, tr, { font: PLOT_FONT, margin: { l: 76, r: 30, t: 30, b: 50 }, annotations, showlegend: false,
     title: { text: modal ? `Modal gain vs current density (dashed: cavity loss Γg<sub>th</sub> = ${fmt(W.loss_modal, 4)} cm⁻¹)` : `Material gain per well${det} vs current density`, font: { size: 13 }, x: 0.01, xanchor: "left" },
     xaxis: { ...ax("Current density reaching the wells J (A/cm²)"), range: [0, W.J_max] },
-    yaxis: { ...ax(modal ? `Modal gain Γg${det} (cm⁻¹)` : `Material gain g${det} (cm⁻¹)`), range: [Math.min(0, -0.15 * ymax), 1.08 * ymax] },
+    yaxis: { ...ax(modal ? `Modal gain Γg (cm⁻¹)` : `Material gain g (cm⁻¹)`), title: { text: modal ? `Modal gain Γg (cm⁻¹)` : `Material gain g (cm⁻¹)`, standoff: 8 }, automargin: true, range: [Math.min(0, -0.15 * ymax), 1.08 * ymax] },
     shapes, legend: { x: 0.99, xanchor: "right", y: 0.03, yanchor: "bottom", bgcolor: "rgba(255,255,255,0.85)" } }, PLOT_CONFIG);
+}
+
+// compact table under the wells plot: N_w, Gamma, peak gain per well, J_th
+function arWellsTable(am) {
+  const box = arEl("ar-nw-table"); if (!box) return;
+  const W = am && arWells(am);
+  if (!W) { box.innerHTML = ""; box.style.display = "none"; return; }
+  const t = am.threshold, cm = W.confinement_model;
+  const how = W.rolloff ? `Γ from the standing-wave roll-off (pitch ${fmt(cm.pitch_nm, 4)} nm, ${Math.abs(cm.offset_nm) < 0.05 ? "wells centered on the |E|<sup>2</sup> peak" : `wells centered ${Math.abs(cm.offset_nm).toPrecision(3)} nm from the |E|<sup>2</sup> peak`}); exact only for the design's ${t.n_wells}.`
+    : `Γ linear: N<sub>w</sub>Γ<sub>1</sub>, Γ<sub>1</sub> = ${W.gamma_1.toPrecision(3)}.`;
+  box.style.display = "";
+  box.innerHTML = `<table class="nw-table"><thead><tr><th>N<sub>w</sub></th><th>Γ</th><th>g<sub>peak</sub> per well (cm⁻¹)</th><th>J<sub>th</sub> (A/cm²)</th></tr></thead><tbody>`
+    + W.thresholds.map((x) => `<tr${x.design ? ' class="design"' : ""}${W.best_whole && x.n_wells === W.best_whole.n_wells ? ' title="lowest J_th"' : ""}><td>${x.n_wells}${x.design ? " (design)" : ""}${W.best_whole && x.n_wells === W.best_whole.n_wells ? " ★" : ""}</td><td>${x.gamma.toPrecision(3)}</td><td>${Math.round(x.g_peak)}</td><td>${Number.isFinite(x.J_th) ? Number(x.J_th.toPrecision(4)).toLocaleString("en-US") : "—"}</td></tr>`).join("")
+    + `</tbody></table><p class="hint">${how} ★ lowest J<sub>th</sub>.</p>`;
 }
 
 function arLIPlot(l, am, show) {

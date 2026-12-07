@@ -362,4 +362,9 @@ body.is-busy, body.is-busy * { cursor: progress !important; }
 /* Gain & Current tab */
 .ar-plots { display: flex; gap: 12px; flex-wrap: wrap; }
 .ar-p { flex: 1 1 420px; min-width: 0; display: flex; flex-direction: column; }
+.nw-table { border-collapse: collapse; margin: 6px auto 2px; font-size: 12px; font-variant-numeric: tabular-nums; }
+.nw-table th, .nw-table td { padding: 2px 12px; text-align: right; border-bottom: 1px solid #eef1f5; }
+.nw-table th { font-weight: 600; color: #495057; }
+.nw-table tr.design td { color: #d9480f; font-weight: 600; }
+#ar-nw-table .hint { text-align: center; margin: 2px 0 0; }
 #ar-out .res-table { margin-bottom: 4px; }
