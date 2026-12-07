@@ -31,11 +31,11 @@ function rtPreview() {
     if (t.converged) items.push({ level: "ok", msg: `Tuned ${t.layers.length} layer(s), ${t.chosen}, by ×${fmt(t.scale, 6)}: cold-cavity resonance ${fmt(t.resonance, 8)} nm.` });
     else items.push({ level: "warn", msg: `Cavity not tuned: ${t.error || "no solution within ±70 % of the layer thickness"}. The resonance sits where the scaling put it.` });
   }
-  items.push({ level: "info", msg: `${rep.scaled_layers} layer(s) scaled${rep.kept.length ? `; kept at their physical thickness: ${rep.kept.map(uniLabel).join(", ")}` : ""}.` });
+  items.push({ level: "info", msg: `${rep.scaled_layers} layer(s) scaled${rep.kept.length ? `; kept at their physical thickness: ${rep.kept.join(", ")}` : ""}.` });
   const ch = rep.checks || [];
   if (!ch.some((c) => c.level === "error" || c.level === "warn" || / absorbs:/.test(c.msg))) items.push({ level: "ok", msg: `No passive layer absorbs at ${fmt(rep.new_lambda, 6)} nm (every band gap at least ${0.1} eV above the photon energy).` });
-  ch.forEach((c) => items.push({ level: c.level, msg: `${uniLabel(c.layer)}: ${c.msg}` }));
-  h += `<ul class="rt-chk">${items.map((i) => `<li class="${i.level}">${i.level === "error" ? "✕ " : i.level === "warn" ? "⚠ " : ""}${esc(i.msg)}</li>`).join("")}</ul>`;
+  ch.forEach((c) => items.push({ level: c.level, msg: `${c.layer}: ${c.msg}` }));
+  h += `<ul class="rt-chk">${items.map((i) => `<li class="${i.level}">${i.level === "error" ? "✕ " : i.level === "warn" ? "⚠ " : ""}${richText(i.msg)}</li>`).join("")}</ul>`;
   $("#rt-out").innerHTML = h;
   $("#rt-apply").disabled = false;
   $("#rt-apply").textContent = ch.some((c) => c.level === "error") ? "Apply anyway" : "Apply";

@@ -391,7 +391,7 @@ function subSVG(s) {
   return esc(s).replace(ALLOY_RE, (m, el, c) => el + t(c)).replace(COMPOUND_RE, (m) => m.replace(/(\d+)/g, (d) => t(d)));
 }
 // material labels such as AlxGa1-xAs with Unicode subscripts (AlₓGa₁₋ₓAs), for <option> text that cannot hold HTML
-const LABEL_RE = /([A-Z][a-z]?)(x|y|\d*\.?\d+-x|\d*\.?\d+)(?=[A-Z(\s\/,]|$)/g;
+const LABEL_RE = /([A-Z][a-z]?)(x|y|\d*\.?\d+-x|\d*\.?\d+)(?=[A-Z()\]\s\/,]|$)/g;
 const UNI_SUB = { 0: "₀", 1: "₁", 2: "₂", 3: "₃", 4: "₄", 5: "₅", 6: "₆", 7: "₇", 8: "₈", 9: "₉", "-": "₋", x: "ₓ", y: "ᵧ" };
 function uniLabel(s) { return String(s).replace(LABEL_RE, (m, el, c) => el + [...c].map((ch) => UNI_SUB[ch] ?? ch).join("")); }
 // <sub>..</sub> in a label as Unicode subscripts, for <option> text (letters without a Unicode subscript stay plain)
@@ -735,8 +735,27 @@ $("#design-lambda").addEventListener("change", (e) => {
 
 /* ------------------------------------------------------------------ field plot */
 // remember each plot's axis ranges after every full redraw, for the Reset button
+// Plot text: Unicode super/subscript characters (cm⁻¹, 10¹⁸, λ₀) come from mixed fallback fonts in the plot's SVG text
+// and look uneven, so every title, axis title and legend name is converted to Plotly's <sup>/<sub> markup
+const SUP_MAP = { "⁰": "0", "¹": "1", "²": "2", "³": "3", "⁴": "4", "⁵": "5", "⁶": "6", "⁷": "7", "⁸": "8", "⁹": "9", "⁻": "−", "⁺": "+" };
+const SUB_MAP = { "₀": "0", "₁": "1", "₂": "2", "₃": "3", "₄": "4", "₅": "5", "₆": "6", "₇": "7", "₈": "8", "₉": "9", "₋": "−", "ₓ": "x", "ᵢ": "i", "ₜ": "t", "ₕ": "h", "ₛ": "s", "ₘ": "m" };
+function plotText(s) {
+  return String(s).replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺]+/g, (m) => `<sup>${[...m].map((c) => SUP_MAP[c]).join("")}</sup>`)
+    .replace(/[₀₁₂₃₄₅₆₇₈₉₋ₓᵢₜₕₛₘ]+/g, (m) => `<sub>${[...m].map((c) => SUB_MAP[c]).join("")}</sub>`);
+}
+function plotTextDeep(o, key) {
+  if (typeof o === "string") return key === "text" || key === "name" || key === "title" ? plotText(o) : o;
+  if (Array.isArray(o)) return key === "data" ? o.map((t) => plotTextDeep(t)) : o;
+  if (o && typeof o === "object" && !(o instanceof HTMLElement)) {
+    const r = {}; for (const [k, v] of Object.entries(o)) r[k] = (k === "x" || k === "y" || k === "z") ? v : plotTextDeep(v, k);
+    return r;
+  }
+  return o;
+}
 const _plotlyReact = Plotly.react;
 Plotly.react = function (el, ...args) {
+  if (args.length) args[0] = plotTextDeep(args[0], "data");
+  if (args.length > 1) args[1] = plotTextDeep(args[1]);
   const [data, layout, config] = args;
   try { el._last = { data, layout: JSON.stringify(layout || {}), config }; } catch (_) { /* */ }
   return Promise.resolve(_plotlyReact.call(Plotly, el, ...args)).then((gd) => {

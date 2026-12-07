@@ -136,7 +136,7 @@ function swTuneList() {
   if (SW.tune) SW.tune = new Set([...SW.tune].filter((k) => valid.has(k)));
   if (!SW.tune || !SW.tune.size) SW.tune = new Set(all.filter(([p]) => swAt(S.design, p).marked).map(([p]) => JSON.stringify(p)));
   box.innerHTML = all.map(([p, l]) => { const k = JSON.stringify(p); const on = SW.tune.has(k);
-    return `<label class="${on ? "on" : ""}"><input type="checkbox" data-k="${esc(k)}" ${on ? "checked" : ""}>${esc(uniLabel(l))}</label>`; }).join("");
+    return `<label class="${on ? "on" : ""}"><input type="checkbox" data-k="${esc(k)}" ${on ? "checked" : ""}><span>${labelHTML(l)}</span></label>`; }).join("");
   box.classList.toggle("off", !$("#sw-retune").checked);
   $("#sw-lam").textContent = fmt(S.design.design_wavelength, 6);
 }
@@ -318,10 +318,10 @@ function swPlot() {
     const xs = cv.pts.map((p) => p.x);
     const val = (k) => cv.pts.map((p) => (p.r && p.r.converged !== false ? p.r[k] : null));
     traces.push({ x: xs, y: val(y1), type: "scatter", mode: "lines+markers", marker: { size: 5 }, line: { color: col, width: 2 },
-      name: D.P2 ? nm : swOutLabel(y1).replace(/<[^>]+>/g, ""), legendgroup: "c" + i, customdata: cv.pts.map((_, j) => [i, j]),
+      name: D.P2 ? nm : swOutLabel(y1), legendgroup: "c" + i, customdata: cv.pts.map((_, j) => [i, j]),
       hovertemplate: `%{x:.6g}<br>%{y:.6g}<extra>${D.P2 ? esc(nm) : ""}</extra>` });
     if (y2) traces.push({ x: xs, y: val(y2), type: "scatter", mode: "lines+markers", yaxis: "y2", marker: { size: 4, symbol: "square-open" }, line: { color: col, width: 1.5, dash: "dot" },
-      name: D.P2 ? nm + " (dotted: right axis)" : swOutLabel(y2).replace(/<[^>]+>/g, ""), legendgroup: "c" + i, showlegend: !D.P2, customdata: cv.pts.map((_, j) => [i, j]),
+      name: D.P2 ? nm + " (dotted: right axis)" : swOutLabel(y2), legendgroup: "c" + i, showlegend: !D.P2, customdata: cv.pts.map((_, j) => [i, j]),
       hovertemplate: `%{x:.6g}<br>%{y:.6g}<extra>${D.P2 ? esc(nm) : ""}</extra>` });
   });
   const cur = swGet(D.base, D.P1, D.p1);
@@ -356,7 +356,7 @@ function swPick(i, j) {
   const D = SW.data; const cv = D.curves[i]; const p = cv.pts[j]; if (!p) return;
   const r = p.r || {};
   const keys = ["threshold_gain", "wavelength", "slope_top", "slope_bottom", "alpha_m", "R_top_passive", "R_bottom_passive", ...(D.retune ? ["retune_scale"] : [])];
-  $("#sw-pick").innerHTML = `<b>${esc(swXLabel(D).replace(/<[^>]+>/g, ""))} = ${fmt(p.x, 6)}</b>${D.P2 ? `, ${esc(swCurveName(D, cv))}` : ""}:
+  $("#sw-pick").innerHTML = `<b>${labelHTML(swXLabel(D).replace(/<[^>]+>/g, ""))} = ${fmt(p.x, 6)}</b>${D.P2 ? `, ${labelHTML(swCurveName(D, cv))}` : ""}:
     ${keys.map((k) => `${swOutLabel(k)} ${r[k] == null ? "—" : fmt(r[k], 6)}`).join(" · ")}
     <button class="btn sm primary" id="sw-apply">Apply to design</button>`;
   $("#sw-apply").onclick = () => {
