@@ -187,48 +187,41 @@ function arPlots(am) {
 // gain versus total current density J (reaching the wells) for several numbers of wells; the design's curve is
 // highlighted. Modal view: Gamma_1 N_w S g with the mode's loss as a line (crossings = J_th). Material view: S g of
 // each well with a marker at the gain each N_w needs.
-const AR_NW_COLORS = ["#adb5bd", "#99e9f2", "#74c0fc", "#4dabf7", "#228be6", "#1864ab", "#0b3d75", "#5c940d"];
+const AR_NW_COLORS = ["#7048e8", "#1c7ed6", "#15aabf", "#37b24d", "#f59f00", "#f03e3e", "#a61e4d", "#868e96"];   // N_w = 1..7 (rainbow), then grey
 // the wells comparison for the chosen confinement model (roll-off when available, else linear)
 function arWells(am) {
   const m = arEl("ar-gmodel") ? arEl("ar-gmodel").value : "rolloff";
   return m === "linear" ? (am.wells_linear || am.wells) : am.wells;
 }
 function arWellsPlot(el, am, view) {
-  const W = arWells(am), t = am.threshold, modal = view === "modal";
+  const W = arWells(am), modal = view === "modal";
   const det = W.S !== 1 ? " at λ<sub>las</sub>" : "";
+  const col = (n) => AR_NW_COLORS[(n - 1) % AR_NW_COLORS.length];
   const tr = [];
-  W.curves.forEach((c, i) => {
-    tr.push({ x: c.J, y: modal ? c.modal : c.g_mode, mode: "lines", name: `N<sub>w</sub> = ${c.n_wells}${c.design ? " (design)" : ""}`, showlegend: false,
-      line: c.design ? { color: "#d9480f", width: 3.2 } : { color: AR_NW_COLORS[i % AR_NW_COLORS.length], width: 1.6 }, legendrank: c.design ? 1 : 10 + c.n_wells,
+  W.curves.forEach((c) => {
+    tr.push({ x: c.J, y: modal ? c.modal : c.g_mode, mode: "lines", name: `N<sub>w</sub> = ${c.n_wells}${c.design ? " (design)" : ""}`,
+      line: { color: col(c.n_wells), width: c.design ? 4 : 1.8 }, legendrank: c.n_wells,
       hovertemplate: `N<sub>w</sub> = ${c.n_wells}<br>J = %{x:.4g} A/cm²<br>${modal ? "Γg" : "g"} = %{y:.4g} cm⁻¹<extra></extra>` });
   });
   const th = W.thresholds.filter((x) => Number.isFinite(x.J_th) && x.J_th <= W.J_max);
-  tr.push({ x: th.map((x) => x.J_th), y: th.map((x) => (modal ? W.loss_modal : x.g_mode)), mode: "markers", name: "threshold of each N<sub>w</sub>", showlegend: false,
-    marker: { color: th.map((x) => (x.design ? "#d9480f" : "#1f5fae")), size: th.map((x) => (x.design ? 11 : 7)), line: { color: "#fff", width: 1 } },
+  tr.push({ x: th.map((x) => x.J_th), y: th.map((x) => (modal ? W.loss_modal : x.g_mode)), mode: "markers", name: "threshold", showlegend: false,
+    marker: { color: th.map((x) => col(x.n_wells)), size: th.map((x) => (x.design ? 12 : 8)), line: { color: "#fff", width: 1.2 } },
     hovertemplate: "J<sub>th</sub> = %{x:.4g} A/cm²<extra></extra>" });
-  const shapes = [];
-  if (modal) shapes.push({ type: "line", xref: "paper", x0: 0, x1: 1, y0: W.loss_modal, y1: W.loss_modal, line: { color: "#495057", dash: "dash", width: 1.2 } });
+  const shapes = [], annotations = [];
+  if (modal) {
+    shapes.push({ type: "line", xref: "paper", x0: 0, x1: 1, y0: W.loss_modal, y1: W.loss_modal, line: { color: "#495057", dash: "dash", width: 1.2 } });
+    annotations.push({ xref: "paper", x: 0.01, xanchor: "left", y: W.loss_modal, yanchor: "bottom", showarrow: false,
+      text: `loss Γg<sub>th</sub> = ${fmt(W.loss_modal, 3)} cm⁻¹`, font: { size: 11, color: "#495057" }, bgcolor: "rgba(255,255,255,0.8)" });
+  }
   const ax = (title) => ({ title: { text: title }, showline: true, mirror: true, linecolor: "#444", ticks: "outside", gridcolor: "#eef1f5", zeroline: true, zerolinecolor: "#ced4da" });
-  el._autoLegend = false;
-  // small N_w label at the right end of each curve (no legend; Gamma and J_th are in the table below)
-  const ys0 = tr.flatMap((x) => x.y).filter(Number.isFinite), ymax0 = Math.max(...ys0, modal ? W.loss_modal : 0);
-  const ends = W.curves.filter((c) => c.J.length).map((c) => {
-    const k = c.J.length - 1;
-    return { c, x: Math.min(c.J[k], W.J_max), y: (modal ? c.modal : c.g_mode)[k] };
-  }).sort((a, b) => a.y - b.y);
-  const gap = 0.055 * 1.23 * ymax0;                       // keep end labels about one text line apart
-  for (let i = 1; i < ends.length; i++) ends[i].ly = Math.max(ends[i].y, (ends[i - 1].ly ?? ends[i - 1].y) + gap);
-  if (ends.length) ends[0].ly = ends[0].y;
-  const top = 1.08 * ymax0, over = Math.max(0, ends.length ? ends[ends.length - 1].ly - top : 0);
-  const annotations = ends.map((e) => ({ x: e.x, y: e.ly - over, text: `${e.c.n_wells}`, showarrow: false, xanchor: "left", xshift: 4,
-    font: { size: 11, color: e.c.design ? "#d9480f" : "#1f3a5f" } }));
-  annotations.push({ xref: "paper", yref: "paper", x: 1, y: 1, xanchor: "left", yanchor: "bottom", xshift: 1, yshift: 9, text: "N<sub>w</sub>", showarrow: false, font: { size: 11, color: "#495057" } });
+  el._autoLegend = false;                                  // one-row legend under the plot
   const ys = tr.flatMap((x) => x.y).filter(Number.isFinite), ymax = Math.max(...ys, modal ? W.loss_modal : 0);
-  Plotly.react(el, tr, { font: PLOT_FONT, margin: { l: 76, r: 30, t: 30, b: 50 }, annotations, showlegend: false,
-    title: { text: modal ? `Modal gain vs current density (dashed: cavity loss Γg<sub>th</sub> = ${fmt(W.loss_modal, 4)} cm⁻¹)` : `Material gain per well${det} vs current density`, font: { size: 13 }, x: 0.01, xanchor: "left" },
+  const ytitle = modal ? "Modal gain Γg (cm⁻¹)" : "Material gain g (cm⁻¹)";
+  Plotly.react(el, tr, { font: PLOT_FONT, margin: { l: 70, r: 16, t: 30, b: 86 }, annotations, shapes, showlegend: true,
+    title: { text: modal ? "Modal gain vs current density" : `Material gain per well${det}`, font: { size: 13 }, x: 0.01, xanchor: "left" },
     xaxis: { ...ax("Current density reaching the wells J (A/cm²)"), range: [0, W.J_max] },
-    yaxis: { ...ax(modal ? `Modal gain Γg (cm⁻¹)` : `Material gain g (cm⁻¹)`), title: { text: modal ? `Modal gain Γg (cm⁻¹)` : `Material gain g (cm⁻¹)`, standoff: 8 }, automargin: true, range: [Math.min(0, -0.15 * ymax), 1.08 * ymax] },
-    shapes, legend: { x: 0.99, xanchor: "right", y: 0.03, yanchor: "bottom", bgcolor: "rgba(255,255,255,0.85)" } }, PLOT_CONFIG);
+    yaxis: { ...ax(ytitle), title: { text: ytitle, standoff: 6 }, automargin: true, range: [Math.min(0, -0.15 * ymax), 1.08 * ymax] },
+    legend: { orientation: "h", x: 0.5, xanchor: "center", y: -0.3, yanchor: "top", font: { size: 11 }, itemwidth: 30 } }, PLOT_CONFIG);
 }
 
 // compact table under the wells plot: N_w, Gamma, peak gain per well, J_th
@@ -241,7 +234,7 @@ function arWellsTable(am) {
     : `Γ linear: N<sub>w</sub>Γ<sub>1</sub>, Γ<sub>1</sub> = ${W.gamma_1.toPrecision(3)}.`;
   box.style.display = "";
   box.innerHTML = `<table class="nw-table"><thead><tr><th>N<sub>w</sub></th><th>Γ</th><th>g<sub>peak</sub> per well (cm⁻¹)</th><th>J<sub>th</sub> (A/cm²)</th></tr></thead><tbody>`
-    + W.thresholds.map((x) => `<tr${x.design ? ' class="design"' : ""}${W.best_whole && x.n_wells === W.best_whole.n_wells ? ' title="lowest J_th"' : ""}><td>${x.n_wells}${x.design ? " (design)" : ""}${W.best_whole && x.n_wells === W.best_whole.n_wells ? " ★" : ""}</td><td>${x.gamma.toPrecision(3)}</td><td>${Math.round(x.g_peak)}</td><td>${Number.isFinite(x.J_th) ? Number(x.J_th.toPrecision(4)).toLocaleString("en-US") : "—"}</td></tr>`).join("")
+    + W.thresholds.map((x) => `<tr${x.design ? ' class="design"' : ""}${W.best_whole && x.n_wells === W.best_whole.n_wells ? ' title="lowest J_th"' : ""}><td style="text-align:left"><span class="sw" style="background:${AR_NW_COLORS[(x.n_wells - 1) % AR_NW_COLORS.length]}${x.design ? ";height:5px" : ""}"></span>${x.n_wells}${x.design ? " (design)" : ""}${W.best_whole && x.n_wells === W.best_whole.n_wells ? " ★" : ""}</td><td>${x.gamma.toPrecision(3)}</td><td>${Math.round(x.g_peak)}</td><td>${Number.isFinite(x.J_th) ? Number(x.J_th.toPrecision(4)).toLocaleString("en-US") : "—"}</td></tr>`).join("")
     + `</tbody></table><p class="hint">${how} ★ lowest J<sub>th</sub>.</p>`;
 }
 

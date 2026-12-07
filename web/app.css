@@ -365,6 +365,7 @@ body.is-busy, body.is-busy * { cursor: progress !important; }
 .nw-table { border-collapse: collapse; margin: 6px auto 2px; font-size: 12px; font-variant-numeric: tabular-nums; }
 .nw-table th, .nw-table td { padding: 2px 12px; text-align: right; border-bottom: 1px solid #eef1f5; }
 .nw-table th { font-weight: 600; color: #495057; }
-.nw-table tr.design td { color: #d9480f; font-weight: 600; }
+.nw-table tr.design td { font-weight: 700; background: #f8f9fa; }
+.nw-table .sw { display: inline-block; width: 14px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 6px; }
 #ar-nw-table .hint { text-align: center; margin: 2px 0 0; }
 #ar-out .res-table { margin-bottom: 4px; }
