@@ -135,7 +135,7 @@ async function boot() {
     S.materials = call("material_catalog").materials;
     S.materials.forEach((m) => (S.matByKey[m.key] = m));
     initMaterialsTab(); initDbrTab(); initDbrExtras(); initStackViews(); initSweepTab(); if (typeof initActiveTab === "function") initActiveTab();
-    ["#plot-field", "#plot-refl", "#plot-mat", "#plot-dbr", "#plot-dbr-pairs", "#plot-ar-gain", "#plot-ar-li", "#plot-ar-spec"].forEach((sel) => addPlotBar($(sel)));
+    ["#plot-field", "#plot-refl", "#plot-sweep", "#plot-mat", "#plot-dbr", "#plot-dbr-pairs", "#plot-ar-gain", "#plot-ar-li", "#plot-ar-spec"].forEach((sel) => addPlotBar($(sel)));
     let start = "gaas_980";
     try { const saved = localStorage.getItem("vcsel-design"); if (saved) { setDesign(JSON.parse(saved), false); start = null; } } catch (e) { /* ignore */ }
     if (start) loadTemplate(start);
@@ -203,7 +203,7 @@ function setDesign(d, rerun = true) {
   const walkG = (items) => items.forEach((it) => (it.kind === "group" ? walkG(it.children) : (fixGeneric(it), fixName(it)))); walkG(d.stack);
   $("#design-temp").value = d.temperature;
   $("#design-name").textContent = d.name || "Untitled";
-  $("#design-notes").value = d.notes || "";
+  $("#design-notes").value = d.notes || ""; notesView();
   const lam = d.design_wavelength;
   $("#r-min").value = Math.round(lam * 0.85); $("#r-max").value = Math.round(lam * 1.15);
   changed(rerun);
@@ -259,7 +259,7 @@ function histGo(step) {
     const d = JSON.parse(HIST.list[j]); S.design = d; tagIds(d.stack);
     $("#design-lambda").value = d.design_wavelength; $("#design-temp").value = d.temperature ?? 23;
     $("#design-name").textContent = d.name || "Untitled";
-    $("#design-notes").value = d.notes || "";
+    $("#design-notes").value = d.notes || ""; notesView();
     S.sel = getAt(sel) ? sel : (d.stack.length ? ["stack", 0] : ["top"]);
     changed();
   } finally { HIST.busy = false; }
@@ -384,7 +384,7 @@ const MODEL_TAG = { AlGaAs_Gehrsitz: "Gehrsitz", AlGaInP_Adachi: "Adachi" };
 const ALLOY_RE = /([A-Z][a-z]?)(\d*\.\d+)/g;
 // dielectric compounds written with integer subscripts (SiO2 -> SiO<sub>2</sub>); a fixed list, so layer names like QW1 are left alone
 const COMPOUND_RE = /\b(SiO2|Si3N4|Ta2O5|TiO2|HfO2|Nb2O5|Al2O3|Ga2O3|ZrO2|MgF2|CaF2|Y2O3|Sc2O3)\b/g;
-function subHTML(s) { return esc(s).replace(ALLOY_RE, "$1<sub>$2</sub>").replace(COMPOUND_RE, (m) => m.replace(/(\d+)/g, "<sub>$1</sub>")); }
+function subHTML(s) { return esc(s).replace(/\)(\d*\.\d+)(?=[A-Z])/g, ")<sub>$1</sub>").replace(ALLOY_RE, "$1<sub>$2</sub>").replace(COMPOUND_RE, (m) => m.replace(/(\d+)/g, "<sub>$1</sub>")); }
 // the same for SVG text (lowered, smaller tspans; works in every SVG renderer)
 function subSVG(s) {
   const t = (c) => `<tspan dy="3.5" font-size="0.75em">${c}</tspan><tspan dy="-3.5">\u200b</tspan>`;
@@ -719,6 +719,20 @@ $("#props").addEventListener("click", (e) => {
 $("#design-name").addEventListener("input", () => { S.design.name = $("#design-name").textContent.trim(); persist(); });
 $("#design-notes").addEventListener("input", () => { if (S.design) { S.design.notes = $("#design-notes").value; persist(); } });
 $("#design-notes").addEventListener("change", () => snapshot());
+// Design Notes: shown formatted (alloy and compound subscripts, ^n superscripts); click or Edit for the plain text
+function notesView() {
+  const v = $("#notes-view"); if (!v) return;
+  const t = $("#design-notes").value;
+  v.innerHTML = t.trim() ? subHTML(t).replace(/\^(−?-?\d+)/g, "<sup>$1</sup>").replace(/\blambda\b/g, "λ").replace(/(\d) um\b/g, "$1 µm") : '<span class="hint">No notes yet. Click Edit to add some.</span>';
+}
+function notesEdit(on) {
+  $("#design-notes").style.display = on ? "" : "none"; $("#notes-view").style.display = on ? "none" : "";
+  $("#notes-edit").textContent = on ? "Done" : "Edit";
+  if (on) $("#design-notes").focus(); else notesView();
+}
+$("#notes-edit").addEventListener("click", () => notesEdit($("#design-notes").style.display === "none"));
+$("#notes-view").addEventListener("click", () => { if (!getSelection().toString()) notesEdit(true); });
+$("#design-notes").addEventListener("blur", (e) => { if (e.relatedTarget !== $("#notes-edit")) notesEdit(false); });
 $("#design-temp").addEventListener("change", (e) => {
   e.target.dataset.good = String(S.design.temperature);
   const v = readNum(e.target, { min: -273.15, minEx: true, max: 1000, label: "Temperature", unit: "°C" });
@@ -919,9 +933,20 @@ window.selHighlight = selHighlight;
 // keep plots fitted to their boxes when the layout around them changes (tabs, KPI rows, window size)
 if (window.ResizeObserver) {
   const ro = new ResizeObserver((entries) => entries.forEach((en) => {
-    const el = en.target; if (el.data && el.offsetParent) Plotly.Plots.resize(el);
+    const el = en.target; if (!(el.data && el.offsetParent)) return;
+    Plotly.Plots.resize(el);
+    // the best legend spot depends on the plot's size (browser zoom, window size): look again once resizing settles
+    if (el._autoLegend) {
+      clearTimeout(el._legTimer);
+      el._legTimer = setTimeout(() => {
+        if (!el.offsetParent || !el._fullLayout) return;
+        if (el._fullLayout.legend && el._fullLayout.legend.yref === "container" && el._last) {
+          Plotly.react(el, el._last.data, JSON.parse(el._last.layout), el._last.config);   // undo the under-plot move, then re-place
+        } else placeLegend(el);
+      }, 250);
+    }
   }));
-  ["#plot-field", "#plot-refl", "#plot-mat", "#plot-dbr", "#plot-dbr-pairs", "#plot-ar-gain", "#plot-ar-li", "#plot-ar-spec"].forEach((sel) => { const el = $(sel); if (el) ro.observe(el); });
+  ["#plot-field", "#plot-refl", "#plot-sweep", "#plot-mat", "#plot-dbr", "#plot-dbr-pairs", "#plot-ar-gain", "#plot-ar-li", "#plot-ar-spec"].forEach((sel) => { const el = $(sel); if (el) ro.observe(el); });
 }
 function kpi(k, v, u = "") { return `<div class="kpi"><div class="k">${k}</div><div class="v">${v}<span class="u">${u}</span></div></div>`; }
 function renderKpis() {
