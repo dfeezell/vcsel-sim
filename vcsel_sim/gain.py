@@ -280,6 +280,161 @@ def spectral_factor(sp, lam, temperature=None):
     return float(S), info
 
 
+def well_current_function(cv, route, well_nm, abc):
+    """J_w(g): current density per well (A/cm^2, reaching the well) at peak gain g of that well, or None when
+    the route cannot give a current (no fit, or the g(N) route without A, B, C)."""
+    if route == "N":
+        N = cv.get("N")
+        A, B, C = abc
+        if not N or not (A > 0 or B > 0 or C > 0):
+            return None
+        d = well_nm * 1e-7
+
+        def jw(g):
+            n = x_of_g(N, g) * 1e18
+            return Q * d * (A * n + B * n ** 2 + C * n ** 3)
+        return jw
+    J = cv.get("J")
+    if not J:
+        return None
+    return lambda g: x_of_g(J, g)
+
+
+def well_confinement_model(structure, analysis):
+    """Confinement factor versus number of identical wells, to first order without re-solving the structure.
+
+    The design's standing wave is kept; N_w wells of width d sit at the design's well pitch p, centered where the
+    design's wells are centered (offset Delta from the nearest |E|^2 peak). Each well contributes in proportion to
+    its local enhancement f_j = 1 + cos(2 beta z_j) sin(beta d)/(beta d) (Corzine et al.; Coldren App. 5), z_j its
+    distance from the peak, beta = 2 pi n / lambda with n the mean index across the wells. The ratio
+        Gamma(N_w) = Gamma_design * sum_{N_w} f_j / sum_{design} f_j
+    is exact at the design's N_w. Not included: the longer cavity (extra barriers) and its resonance shift.
+    Returns (gamma_of_n, info)."""
+    import numpy as np
+    flat = structure.flatten()
+    z, acts = 0.0, []
+    for k, f in enumerate(flat):
+        if f.layer.is_active:
+            acts.append((z + f.thickness_nm / 2, f.thickness_nm, k))
+        z += f.thickness_nm
+    nd = len(acts)
+    cen = np.array([a[0] for a in acts])
+    d = float(np.mean([a[1] for a in acts]))
+    if nd > 1:
+        pitch = float(np.mean(np.diff(np.sort(cen))))
+    else:
+        k = acts[0][2]
+        nb = flat[k + 1].thickness_nm if k + 1 < len(flat) else (flat[k - 1].thickness_nm if k > 0 else 0.0)
+        pitch = d + nb
+    lam = analysis.wavelength
+    prof = analysis.field
+    zc = float(cen.mean())
+    zz, e2, nn = np.asarray(prof.z), np.asarray(prof.E2), np.asarray(prof.n)
+    span = [float(cen.min() - d / 2), float(cen.max() + d / 2)]
+    if span[1] - span[0] < pitch:
+        span = [zc - pitch / 2, zc + pitch / 2]
+    sel = (zz >= span[0]) & (zz <= span[1])
+    n_mean = float(np.mean(nn[sel])) if sel.any() else float(np.interp(zc, zz, nn))
+    beta = 2 * np.pi * n_mean / lam
+    # nearest |E|^2 maximum to the wells' center: within half a standing-wave period
+    win = (zz >= zc - np.pi / (2 * beta)) & (zz <= zc + np.pi / (2 * beta))
+    zpk = float(zz[win][np.argmax(e2[win])]) if win.any() else zc
+    delta = zc - zpk
+    sinc = np.sinc(beta * d / np.pi)
+
+    def fsum(n):
+        j = np.arange(n) - (n - 1) / 2
+        zj = delta + j * pitch
+        return float(np.sum(1 + np.cos(2 * beta * zj) * sinc))
+    ref = fsum(nd)
+
+    def gamma_of_n(n):
+        return analysis.confinement * fsum(int(n)) / ref
+    return gamma_of_n, {"pitch_nm": pitch, "offset_nm": delta, "n_mean": n_mean, "well_nm": d}
+
+
+def wells_comparison(jw, n_design, g_peak_design, gamma, S, n_list=(1, 2, 3, 4, 5, 6, 7), points=240,
+                     gamma_of_n=None, n_max=12):
+    """Gain versus total current density for different numbers of identical wells, with the cavity of the
+    design. gamma_of_n(N_w) gives the confinement factor (default: linear, Gamma N_w / N_w,design; see
+    well_confinement_model for the standing-wave roll-off). The mode's loss is Gamma g_th = Gamma S g_peak, so N_w
+    wells need a peak gain g_peak,design Gamma_design / Gamma(N_w) each and J_th(N_w) = N_w J_w(that gain).
+
+    With Gamma linear in N_w the J_th-minimizing (real) N_w satisfies J_w / g = dJ_w / dg: each well runs where its
+    gain per unit current is highest (tangent from the origin to g(J_w)), N_w,opt = loss / (Gamma_1 S g*); for the
+    two-parameter log fit J_w = e J_tr and g* = g_0J (Coldren Ch. 2). The best whole number of wells is also
+    reported with gamma_of_n."""
+    import numpy as np
+    G1 = gamma / n_design
+    lin = lambda n: G1 * n
+    gfun = gamma_of_n or lin
+    loss = gamma * S * g_peak_design                       # modal gain the mode needs (= Gamma g_th)
+
+    def jth(nw, gf=gfun):
+        try:
+            G = gf(nw)
+            if not G > 0:
+                return float("inf")
+            v = nw * jw(g_peak_design * gamma / G)
+        except (OverflowError, ValueError, ZeroDivisionError):
+            return float("inf")
+        return v if np.isfinite(v) and v > 0 else float("inf")
+    ns = sorted(set(int(n) for n in n_list) | {int(n_design)})
+    thr = []
+    for nw in ns:
+        G = gfun(nw)
+        g_need = g_peak_design * gamma / G
+        thr.append({"n_wells": nw, "gamma": G, "g_peak": g_need, "g_mode": S * g_need, "J_th": jth(nw),
+                    "design": nw == n_design})
+    finite = [t["J_th"] for t in thr if np.isfinite(t["J_th"])]
+    jd = jth(n_design)
+    Jmax = 2.5 * max(min(finite) if finite else 0, jd if np.isfinite(jd) else 0)
+    if not np.isfinite(Jmax) or Jmax <= 0:
+        return None
+    curves = []
+    for nw in ns:
+        G = gfun(nw)
+        gs = np.linspace(-0.6 * g_peak_design, g_peak_design * max(n_design, 1) * 3 * max(gamma / G, 1), points * 3)
+        J, gg = [], []
+        for g in gs:
+            try:
+                v = nw * jw(float(g))
+            except (OverflowError, ValueError, ZeroDivisionError):
+                break
+            if not np.isfinite(v) or v < 0:
+                continue
+            J.append(float(v)); gg.append(float(g))
+            if v > Jmax:
+                break
+        curves.append({"n_wells": nw, "design": nw == n_design, "gamma": G, "J": J,
+                       "g_mode": [S * g for g in gg], "modal": [G * S * g for g in gg]})
+    # optimum with Gamma linear in N_w (continuous N_w), log grid then golden section
+    opt = None
+    grid = np.exp(np.linspace(np.log(0.25), np.log(64), 400))
+    vals = np.array([jth(x, lin) for x in grid])
+    if np.isfinite(vals).any():
+        k = int(np.nanargmin(np.where(np.isfinite(vals), vals, np.nan)))
+        if 0 < k < len(grid) - 1:
+            a, b = grid[k - 1], grid[k + 1]
+            r = (np.sqrt(5) - 1) / 2
+            for _ in range(80):
+                c1, c2 = b - r * (b - a), a + r * (b - a)
+                if jth(c1, lin) < jth(c2, lin):
+                    b = c2
+                else:
+                    a = c1
+            x = 0.5 * (a + b)
+            opt = {"n_wells": float(x), "J_th": jth(x, lin), "g_peak_per_well": g_peak_design * n_design / x}
+    # best whole number of wells with the chosen Gamma(N_w)
+    whole = [(n, jth(n)) for n in range(1, n_max + 1)]
+    whole = [w for w in whole if np.isfinite(w[1])]
+    best = min(whole, key=lambda w: w[1]) if whole else None
+    return {"gamma_1": G1, "loss_modal": loss, "S": S, "J_max": Jmax, "thresholds": thr, "curves": curves,
+            "optimum_linear": opt, "best_whole": ({"n_wells": best[0], "J_th": best[1], "gamma": gfun(best[0])}
+                                                  if best else None),
+            "rolloff": gamma_of_n is not None}
+
+
 def report(structure, analysis):
     """Active-region results for a finished analysis, from structure.active_region:
     {"enabled": bool, "curve": {...curve spec...}, "route": "J"|"N", "abc": [A, B, C], "diameter_um": 6,
@@ -315,6 +470,21 @@ def report(structure, analysis):
         th["ext_eff"] = eta * rt_t / analysis.rt_gain
         th["slope_W_per_A"] = th["ext_eff"] * 1239.842 / analysis.wavelength
     out = {"threshold": th}
+    jw = well_current_function(cv, ar.get("route", "J"), well, tuple(float(v) for v in abc))
+    if jw is not None and analysis.threshold_gain > 0:
+        try:
+            gfun, ginfo = None, None
+            if analysis.field is not None:
+                gfun, ginfo = well_confinement_model(structure, analysis)
+            # two versions of the comparison: linear Gamma = N_w Gamma_1, and (when the field is known) the
+            # first-order standing-wave roll-off; the Gain & Current tab lets the user pick which to plot
+            out["wells_linear"] = wells_comparison(jw, len(acts), th["g_peak"], analysis.confinement, S)
+            out["wells"] = (wells_comparison(jw, len(acts), th["g_peak"], analysis.confinement, S, gamma_of_n=gfun)
+                            if gfun is not None else out["wells_linear"])
+            if out["wells"] is not None and gfun is not None:
+                out["wells"]["confinement_model"] = ginfo
+        except (OverflowError, ValueError, ZeroDivisionError):
+            out["wells"] = out["wells_linear"] = None
     if "a" in th and "I_th_mA" in th and analysis.threshold_gain > 0:
         eps, g0 = float(ar.get("eps", 1.5e-17)), float(ar.get("gamma0", 0.0))
         bias = ar.get("bias_mA")

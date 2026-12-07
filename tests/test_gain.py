@@ -108,3 +108,49 @@ def test_N_route_without_abc_reports_density_only():
     assert th["N_th"] > 0 and th.get("needs_abc")
     assert "I_th_mA" not in th and "J_th" not in th
     assert any("A, B and C" in w for w in th["warnings"])
+
+
+def test_wells_comparison_optimum_two_parameter():
+    """Two-parameter log fit: J_th(N_w) = N_w J_tr exp(loss/(Gamma_1 N_w g_0J)); the optimum is
+    N_w = loss/(Gamma_1 g_0J), where each well runs at g = g_0J (J_w = e J_tr)."""
+    import math
+    from vcsel_sim import gain
+    cv = {"label": "t", "ref": "", "N": None, "J": (100.0, 0.0, 1000.0), "well_nm": 8}
+    jw = gain.well_current_function(cv, "J", 8, (0, 0, 0))
+    w = gain.wells_comparison(jw, 3, 1500.0, 0.03, 1.0)
+    G1, loss = 0.01, 0.03 * 1500
+    assert abs(w["optimum_linear"]["n_wells"] - loss / (G1 * 1000)) < 1e-6
+    assert abs(w["optimum_linear"]["g_peak_per_well"] - 1000) < 1e-3
+    for t in w["thresholds"]:
+        assert abs(t["J_th"] - t["n_wells"] * 100 * math.exp(loss / (G1 * t["n_wells"] * 1000))) < 1e-6 * t["J_th"]
+    d = [t for t in w["thresholds"] if t["design"]][0]
+    assert d["n_wells"] == 3 and abs(d["g_peak"] - 1500) < 1e-9
+    # the g(N) route without A, B, C gives no current function
+    assert gain.well_current_function({"N": (2, 0, 1800), "J": None}, "N", 8, (0, 0, 0)) is None
+
+
+def test_well_confinement_rolloff_matches_resolve_at_fixed_cavity():
+    """First-order Gamma(N_w) (standing-wave roll-off) is exact at the design's N_w and agrees with a full
+    re-solve when wells are added or removed with the cavity length held fixed (spacers trimmed by half a
+    period on each side); the linear N_w Gamma_1 estimate is far off at 7 wells."""
+    import copy
+    import json
+    from vcsel_sim import api
+    d0 = json.loads((pathlib.Path(__file__).resolve().parent.parent / "examples" / "gan_418nm_4lambda_meijo2024.vcsel.json").read_text())
+    d0["active_region"] = {"enabled": True, "curve": {"key": "ingan_25A_farrell"}, "diameter_um": 10}
+    am = json.loads(api.run_analysis(json.dumps(d0)))["results"]["active_model"]
+    W, WL = am["wells"], am["wells_linear"]
+    assert W["rolloff"] and not WL["rolloff"]
+    G = {t["n_wells"]: t["gamma"] for t in W["thresholds"]}
+    GL = {t["n_wells"]: t["gamma"] for t in WL["thresholds"]}
+    assert G[5] == pytest.approx(GL[5]) and all(G[n + 1] > G[n] for n in range(1, 7))
+    for n in (1, 3, 7):
+        d = copy.deepcopy(d0)
+        for c in d["stack"]:
+            if c.get("role") == "active":
+                c["repeats"] = n
+            if c.get("name") in ("p-GaN", "n-GaN"):
+                c["thickness"] -= (n - 5) * 9 / 2
+        g = json.loads(api.run_analysis(json.dumps(d)))["results"]["confinement"]
+        assert G[n] == pytest.approx(g, rel=0.05)
+    assert GL[7] > 1.25 * G[7]

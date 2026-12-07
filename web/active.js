@@ -16,6 +16,8 @@ function initActiveTab() {
   const all = ["ar-on", "ar-curve", "ar-jalt", "ar-route", "ar-spec-mode", "ar-shape", ...AR_NUM].map(arEl);
   all.forEach((el) => el.addEventListener("change", () => { arToDesign(); arSyncControls(); changed(); }));
   arEl("ar-csv").addEventListener("click", arCSV);
+  arEl("ar-gmodel").addEventListener("change", () => { const am = S.analysis && S.analysis.results && S.analysis.results.active_model; if (am && !am.error) renderActive(); });
+  arEl("ar-gview").addEventListener("change", () => { const am = S.analysis && S.analysis.results && S.analysis.results.active_model; if (am && !am.error) arPlots(am); });
   arEl("ar-fit-open").addEventListener("click", () => { const f = arEl("ar-fit"); f.style.display = f.style.display === "none" ? "" : "none"; });
   arEl("ar-fit-go").addEventListener("click", arFitPoints);
   arEl("ar-spec-load").addEventListener("click", () => arEl("ar-spec-file").click());
@@ -117,6 +119,11 @@ function renderActive() {
     ["Terminal current density I<sub>th</sub>/A", t.J_th_terminal, "A/cm²", "J<sub>th</sub> / η<sub>i</sub>"],
     ["Transparency current I<sub>tr</sub>", t.I_tr_mA, "mA", "J<sub>tr</sub> A / η<sub>i</sub>"],
     ["Threshold current I<sub>th</sub>", t.I_th_mA, "mA", "J<sub>th</sub> A / η<sub>i</sub>, A = πD²/4 (uniform current)"],
+    ...((W) => W ? [
+      ["Γ for 1, 2, 3 … wells", W.thresholds.map((x) => `${x.n_wells}: ${x.gamma.toPrecision(3)}`).join(", "), "", W.rolloff ? `standing-wave roll-off (pitch ${fmt(W.confinement_model.pitch_nm, 4)} nm, ${Math.abs(W.confinement_model.offset_nm) < 0.05 ? "wells centered on the |E|<sup>2</sup> peak" : `wells centered ${Math.abs(W.confinement_model.offset_nm).toPrecision(3)} nm from the |E|<sup>2</sup> peak`}); exact only at the design's ${t.n_wells}` : `linear: Γ = N<sub>w</sub>Γ<sub>1</sub>, Γ<sub>1</sub> = ${W.gamma_1.toPrecision(3)}`],
+      ["J<sub>th</sub> for 1, 2, 3 … wells", W.thresholds.map((x) => `${x.n_wells}: ${Number.isFinite(x.J_th) ? x.J_th.toPrecision(4) : "—"}`).join(", "), "A/cm²", `design (${t.n_wells} wells): ${fmt(t.J_th, 4)} A/cm²`],
+      ...(W.best_whole ? [["Lowest-J<sub>th</sub> whole number of wells", W.best_whole.n_wells, "", `searched 1–12 wells with the ${W.rolloff ? "roll-off" : "linear"} Γ; J<sub>th</sub> = ${fmt(W.best_whole.J_th, 4)} A/cm²`]] : []),
+      ...(W.optimum_linear ? [["Optimum N<sub>w,opt</sub> with linear Γ (continuous)", W.optimum_linear.n_wells, "", `each well at its highest gain per unit current (tangent from the origin); reference value, ignores the roll-off`]] : [])] : [])(arWells(am)),
     ["Slope efficiency (total)", t.slope_W_per_A, "W/A", "η<sub>i</sub> × (output / total round-trip loss) × hν/q"],
     ["Modulation (first order, intrinsic)", null],
     ["D-factor", m.D_GHz_per_sqrt_mA, "GHz/√mA", "f<sub>R</sub> = D √(I − I<sub>th</sub>) without gain compression"],
@@ -148,6 +155,11 @@ function arPlots(am) {
   if (!am || !am.threshold) { show(g, false); show(l, false); return; }
   show(g, true);
   const t = am.threshold, key = arEl("ar-curve").value;
+  const view = arEl("ar-gview").value;
+  arEl("ar-gview").querySelectorAll("option").forEach((o) => { if (o.value !== "single") o.disabled = !am.wells; });
+  arEl("ar-gmodel-l").style.display = view !== "single" && am.wells ? "" : "none";
+  if (view !== "single" && am.wells) { arWellsPlot(g, am, view); arLIPlot(l, am, show); return; }
+  g._autoLegend = false;
   // gain per well versus current density per well, with the operating point
   const c = AR.cat.find((x) => x.key === key);
   const routeN = t.route === "N";
@@ -170,6 +182,45 @@ function arPlots(am) {
   Plotly.react(g, tr, { font: PLOT_FONT, margin: { l: 64, r: 20, t: 30, b: 50 }, title: { text: routeN ? "Gain of one well vs carrier density" : "Gain of one well vs current density in that well", font: { size: 13 }, x: 0.01, xanchor: "left" },
     xaxis: ax(routeN ? "Carrier density N (10<sup>18</sup> cm<sup>−3</sup>)" : "Current density per well J<sub>w</sub> (A/cm<sup>2</sup>)"), yaxis: ax("Material gain (cm<sup>−1</sup>)"),
     legend: { x: 0.99, xanchor: "right", y: 0.03, yanchor: "bottom", bgcolor: "rgba(255,255,255,0.85)" } }, PLOT_CONFIG);
+  arLIPlot(l, am, show);
+}
+
+// gain versus total current density J (reaching the wells) for several numbers of wells; the design's curve is
+// highlighted. Modal view: Gamma_1 N_w S g with the mode's loss as a line (crossings = J_th). Material view: S g of
+// each well with a marker at the gain each N_w needs.
+const AR_NW_COLORS = ["#adb5bd", "#99e9f2", "#74c0fc", "#4dabf7", "#228be6", "#1864ab", "#0b3d75", "#5c940d"];
+// the wells comparison for the chosen confinement model (roll-off when available, else linear)
+function arWells(am) {
+  const m = arEl("ar-gmodel") ? arEl("ar-gmodel").value : "rolloff";
+  return m === "linear" ? (am.wells_linear || am.wells) : am.wells;
+}
+function arWellsPlot(el, am, view) {
+  const W = arWells(am), t = am.threshold, modal = view === "modal";
+  const det = W.S !== 1 ? " at λ<sub>las</sub>" : "";
+  const tr = [];
+  W.curves.forEach((c, i) => {
+    tr.push({ x: c.J, y: modal ? c.modal : c.g_mode, mode: "lines", name: `N<sub>w</sub> = ${c.n_wells}${c.design ? " (design)" : ""}, Γ = ${c.gamma.toPrecision(3)}`,
+      line: c.design ? { color: "#d9480f", width: 3.2 } : { color: AR_NW_COLORS[i % AR_NW_COLORS.length], width: 1.6 }, legendrank: c.design ? 1 : 10 + c.n_wells,
+      hovertemplate: `N<sub>w</sub> = ${c.n_wells}<br>J = %{x:.4g} A/cm²<br>${modal ? "Γg" : "g"} = %{y:.4g} cm⁻¹<extra></extra>` });
+  });
+  const th = W.thresholds.filter((x) => Number.isFinite(x.J_th) && x.J_th <= W.J_max);
+  tr.push({ x: th.map((x) => x.J_th), y: th.map((x) => (modal ? W.loss_modal : x.g_mode)), mode: "markers", name: "threshold of each N<sub>w</sub>",
+    marker: { color: th.map((x) => (x.design ? "#d9480f" : "#1f5fae")), size: th.map((x) => (x.design ? 11 : 7)), line: { color: "#fff", width: 1 } },
+    hovertemplate: "J<sub>th</sub> = %{x:.4g} A/cm²<extra></extra>" });
+  const shapes = [];
+  if (modal) shapes.push({ type: "line", xref: "paper", x0: 0, x1: 1, y0: W.loss_modal, y1: W.loss_modal, line: { color: "#495057", dash: "dash", width: 1.2 } });
+  const ax = (title) => ({ title: { text: title }, showline: true, mirror: true, linecolor: "#444", ticks: "outside", gridcolor: "#eef1f5", zeroline: true, zerolinecolor: "#ced4da" });
+  el._autoLegend = true;                                   // legend in the emptiest corner
+  const ys = tr.flatMap((x) => x.y).filter(Number.isFinite), ymax = Math.max(...ys, modal ? W.loss_modal : 0);
+  Plotly.react(el, tr, { font: PLOT_FONT, margin: { l: 64, r: 20, t: 30, b: 50 },
+    title: { text: modal ? `Modal gain vs current density (dashed: cavity loss Γg<sub>th</sub> = ${fmt(W.loss_modal, 4)} cm⁻¹)` : `Material gain per well${det} vs current density`, font: { size: 13 }, x: 0.01, xanchor: "left" },
+    xaxis: { ...ax("Current density reaching the wells J (A/cm²)"), range: [0, W.J_max] },
+    yaxis: { ...ax(modal ? `Modal gain Γg${det} (cm⁻¹)` : `Material gain g${det} (cm⁻¹)`), range: [Math.min(0, -0.15 * ymax), 1.08 * ymax] },
+    shapes, legend: { x: 0.99, xanchor: "right", y: 0.03, yanchor: "bottom", bgcolor: "rgba(255,255,255,0.85)" } }, PLOT_CONFIG);
+}
+
+function arLIPlot(l, am, show) {
+  const ax = (title) => ({ title: { text: title }, showline: true, mirror: true, linecolor: "#444", ticks: "outside", gridcolor: "#eef1f5", zeroline: false });
   const cv = am.curves;
   if (!cv) { show(l, false); return; }
   show(l, true);
