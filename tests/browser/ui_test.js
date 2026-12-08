@@ -1,0 +1,388 @@
+#!/usr/bin/env node
+/* Automated browser test of the GAMMA-VCSEL user interface.
+ *
+ * Drives index.html in headless Chromium (Playwright) and checks, for every template and every tab, that the
+ * page runs without script errors, that plots are drawn and their text does not overlap, that panels do not
+ * overflow, and that no NaN / undefined values are shown; then it exercises the main workflows (editing and
+ * undo, save / reopen, .vrt import, CSV exports, Tune cavity, DBR insert, Sweep, Gain & Current, roughness,
+ * Design Notes, Materials) and repeats the layout checks at browser zoom levels from 80% to 150%.
+ *
+ * The engine is the repository's own Python package: tests/browser/server.py serves the site and answers the
+ * engine calls, and pyodide_shim.js replaces Pyodide (pass --pyodide to load the real Pyodide from its CDN).
+ *
+ *   npm install playwright            # once (or use a global install: NODE_PATH=$(npm root -g))
+ *   node tests/browser/ui_test.js     # all checks, about 3-5 minutes
+ *   node tests/browser/ui_test.js --quick          # two templates only
+ *   node tests/browser/ui_test.js --only=field,dbr # some tabs only
+ *   PLOTLY_JS=/path/plotly.min.js node ...         # use a local Plotly (no network)
+ *
+ * Exit code 0 when every check passes; the failures are listed at the end. Screenshots of failures go to
+ * tests/browser/out/ (ignored by git).
+ */
+"use strict";
+const path = require("path");
+const fs = require("fs");
+const { spawn } = require("child_process");
+const { chromium } = require("playwright");
+
+const REPO = path.resolve(__dirname, "..", "..");
+const OUT = path.join(__dirname, "out");
+const args = process.argv.slice(2);
+const opt = (k) => { const a = args.find((x) => x === `--${k}` || x.startsWith(`--${k}=`)); return a ? (a.includes("=") ? a.split("=")[1] : true) : null; };
+const PORT = +(opt("port") || 8799);
+const QUICK = !!opt("quick"), REAL_PYODIDE = !!opt("pyodide"), ONLY = opt("only") ? String(opt("only")).split(",") : null;
+const URL0 = `http://127.0.0.1:${PORT}/index.html`;
+
+const failures = [], notes = [];
+let checks = 0;
+function fail(where, what) { failures.push(`${where}: ${what}`); console.log(`  FAIL ${where}: ${what}`); }
+function ok(cond, where, what) { checks++; if (!cond) fail(where, what); return !!cond; }
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function startServer() {
+  const py = process.env.PYTHON || "python3";
+  const srv = spawn(py, [path.join(__dirname, "server.py"), String(PORT)], { stdio: ["ignore", "pipe", "inherit"] });
+  await new Promise((res, rej) => { srv.stdout.once("data", res); srv.once("exit", (c) => rej(new Error(`server exited (${c})`))); });
+  return srv;
+}
+
+// wait until the page is idle: no busy indicator and no pending work for a moment
+async function idle(p, extra = 150) {
+  await p.waitForFunction(() => typeof BUSY !== "undefined" && BUSY.n === 0, null, { timeout: 120000 });
+  await sleep(extra);
+  await p.waitForFunction(() => BUSY.n === 0, null, { timeout: 120000 });
+}
+
+/* ---------- checks that run inside the page ---------- */
+// For every visible plot in `root`: size, drawn data, and overlapping text (titles, tick labels, legend,
+// annotations). For the panel: horizontal overflow, empty content, NaN / undefined shown.
+function pageChecks(rootSel) {
+  const out = [];
+  const root = document.querySelector(rootSel);
+  if (!root) return [`no element ${rootSel}`];
+  const vis = (el) => !!(el.offsetParent || el.getClientRects().length) && getComputedStyle(el).visibility !== "hidden";
+  // plots
+  for (const gd of root.querySelectorAll(".js-plotly-plot")) {
+    if (!vis(gd)) continue;
+    const id = gd.id || "plot";
+    const r = gd.getBoundingClientRect();
+    if (r.width < 120 || r.height < 100) out.push(`${id} is ${Math.round(r.width)}×${Math.round(r.height)} px`);
+    const pts = (gd.data || []).reduce((n, t) => n + (t.visible === false ? 0 : Math.max((t.x || []).length, (t.y || []).length, (t.z || []).length)), 0);
+    if (!pts) out.push(`${id} has no data`);
+    // text boxes by group; overlap between different groups is a defect
+    const groups = [];
+    const add = (sel, name) => gd.querySelectorAll(sel).forEach((el) => {
+      if (!vis(el) || !el.textContent.trim()) return;
+      const b = el.getBoundingClientRect(); if (b.width < 1 || b.height < 1) return;
+      groups.push({ name, b, t: el.textContent.trim().slice(0, 30) });
+    });
+    add(".g-gtitle text", "title"); add(".g-xtitle text", "x title"); add(".g-ytitle text", "y title");
+    add(".g-y2title text", "y2 title"); add(".xtick text", "x ticks"); add(".ytick text", "y ticks");
+    add(".y2tick text", "y2 ticks"); add(".legend text", "legend"); add(".annotation text", "annotation");
+    const ov = (a, b) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+    const seen = new Set();
+    for (let i = 0; i < groups.length; i++) for (let j = i + 1; j < groups.length; j++) {
+      const A = groups[i], B = groups[j]; if (A.name === B.name) continue;
+      const a = ov(A.b, B.b); const small = Math.min(A.b.width * A.b.height, B.b.width * B.b.height);
+      if (a > 6 && a > 0.08 * small) {
+        const k = `${A.name}|${B.name}`; if (seen.has(k)) continue; seen.add(k);
+        out.push(`${id}: ${A.name} "${A.t}" overlaps ${B.name} "${B.t}"`);
+      }
+    }
+    // text cut off at the plot edge
+    for (const g of groups) if (g.b.left < r.left - 2 || g.b.right > r.right + 2 || g.b.top < r.top - 2 || g.b.bottom > r.bottom + 2) {
+      out.push(`${id}: ${g.name} "${g.t}" runs outside the plot box`); break;
+    }
+  }
+  // HTML legend / tables / KPI text overlap is rare; overflow is not
+  if (root.scrollWidth > root.clientWidth + 2) out.push(`${rootSel} scrolls sideways (${root.scrollWidth} > ${root.clientWidth} px)`);
+  const de = document.scrollingElement;
+  if (de.scrollWidth > de.clientWidth + 2) out.push(`page scrolls sideways (${de.scrollWidth} > ${de.clientWidth} px)`);
+  const txt = root.innerText || "";
+  if (txt.trim().length < 15) out.push(`${rootSel} is (almost) empty`);
+  const prose = /tab-(about|notes)/.test(rootSel);      // free text: "null" or "undefined" are ordinary words there
+  const bad = prose ? null : txt.match(/(^|[\s(=:])(NaN|undefined|null|Infinity|\[object Object\])(?=[\s),;.]|$)/m);
+  if (bad) out.push(`${rootSel} shows "${bad[2]}" near "${txt.slice(Math.max(0, bad.index - 40), bad.index + 20).replace(/\s+/g, " ")}"`);
+  // controls that overlap one another (labels running into inputs at narrow widths)
+  const ctr = [...root.querySelectorAll(".plot-opts label, .plot-opts button, .plot-opts select")].filter(vis).map((el) => el.getBoundingClientRect());
+  for (let i = 0; i < ctr.length; i++) for (let j = i + 1; j < ctr.length; j++) {
+    const a = ctr[i], b = ctr[j];
+    const w = Math.min(a.right, b.right) - Math.max(a.left, b.left), h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+    const inside = (a.left >= b.left - 1 && a.right <= b.right + 1 && a.top >= b.top - 1 && a.bottom <= b.bottom + 1) || (b.left >= a.left - 1 && b.right <= a.right + 1 && b.top >= a.top - 1 && b.bottom <= a.bottom + 1);
+    if (w > 3 && h > 3 && !inside) { out.push(`${rootSel}: two controls overlap`); i = ctr.length; break; }
+  }
+  return out;
+}
+
+async function checkArea(p, where, rootSel, shot) {
+  const probs = await p.evaluate(pageChecks, rootSel);
+  checks++;
+  for (const m of probs) fail(where, m);
+  if (probs.length && shot) { fs.mkdirSync(OUT, { recursive: true }); await p.screenshot({ path: path.join(OUT, `${shot}.png`) }).catch(() => {}); }
+  return probs.length === 0;
+}
+
+async function errToast(p) {
+  return p.evaluate(() => { const t = document.querySelector("#toast"); return t && /\bshow\b/.test(t.className) && /\berr\b/.test(t.className) ? t.textContent : ""; });
+}
+async function clearToast(p) { await p.evaluate(() => { const t = document.querySelector("#toast"); if (t) t.className = "toast"; }); }
+
+async function loadTemplate(p, act) {
+  await clearToast(p);
+  await p.evaluate((a) => { window.__an = S.analysis; document.querySelector(`[data-act="${a}"]`).click(); }, act);
+  // a template is fetched first, so wait for its own analysis (a new result object), then for the page to settle
+  await p.waitForFunction(() => S.analysis !== window.__an || (S.design && !S.analysis), null, { timeout: 60000 }).catch(() => {});
+  await idle(p, 300);
+}
+async function tab(p, name) { await p.click(`[data-tab="${name}"]`); await idle(p, 250); }
+
+/* ---------- main ---------- */
+(async () => {
+  const srv = await startServer();
+  const browser = await chromium.launch();
+  const ctx = await browser.newContext({ viewport: { width: 1400, height: 860 }, acceptDownloads: true });
+  const p = await ctx.newPage();
+  const pageErrors = [];
+  p.on("pageerror", (e) => pageErrors.push(e.message + " @ " + String(e.stack || "").split("\n").slice(1, 4).join(" < ")));
+  p.on("console", (m) => { if (m.type() === "error" && !/favicon|ERR_|Failed to load resource/.test(m.text())) pageErrors.push("console: " + m.text()); });
+  // plain downloads instead of the Save-as dialog, so the test can read the files
+  await p.addInitScript(() => { try { delete window.showSaveFilePicker; window.showSaveFilePicker = undefined; } catch (_) { /* */ } });
+  if (!REAL_PYODIDE) await p.route(/pyodide\.js/, (r) => r.fulfill({ path: path.join(__dirname, "pyodide_shim.js"), contentType: "application/javascript" }));
+  if (process.env.PLOTLY_JS) await p.route(/plotly(\.min)?\.js/, (r) => r.fulfill({ path: process.env.PLOTLY_JS, contentType: "application/javascript" }));
+  await p.route(/fonts\.(googleapis|gstatic)\.com/, (r) => (process.env.PLOTLY_JS ? r.fulfill({ body: "", contentType: "text/css" }) : r.continue()));
+
+  const t0 = Date.now();
+  await p.goto(URL0);
+  await p.waitForSelector("#loading.hidden", { state: "attached", timeout: REAL_PYODIDE ? 240000 : 60000 });
+  await idle(p, 500);
+  ok(!pageErrors.length, "start-up", "script errors: " + pageErrors.join(" | "));
+  pageErrors.length = 0;
+
+  let tpls = await p.evaluate(() => [...document.querySelectorAll('[data-act^="tpl-"]')].map((e) => ({ act: e.dataset.act, name: e.textContent.trim() })));
+  ok(tpls.length >= 10, "templates", `only ${tpls.length} templates in the menu`);
+  if (QUICK) tpls = tpls.filter((t) => /gaas_980|gan_418/.test(t.act));
+  const TABS = ["field", "refl", "dbr", "sweep", "results", "active", "layers", "materials", "notes", "about"].filter((t) => !ONLY || ONLY.includes(t));
+
+  /* 1. every template, every tab */
+  console.log(`1. ${tpls.length} templates × ${TABS.length} tabs`);
+  for (const t of tpls) {
+    const where = t.act.replace("tpl-", "");
+    await loadTemplate(p, t.act);
+    const st = await p.evaluate(() => ({ name: S.design && S.design.name, a: S.analysis && S.analysis.results, lamD: S.design && S.design.design_wavelength, act: hasActive() }));
+    ok(st.name, where, "no design loaded");
+    if (st.act && ok(st.a, where, "no analysis result")) {
+      ok(Number.isFinite(st.a.threshold_gain) && st.a.threshold_gain > 0, where, `threshold gain ${st.a.threshold_gain}`);
+      ok(Math.abs(st.a.wavelength - st.lamD) < 0.03 * st.lamD, where, `lasing λ ${st.a.wavelength} far from λ_design ${st.lamD}`);
+      ok(st.a.confinement > 0 && st.a.confinement < 1, where, `Γ = ${st.a.confinement}`);
+    }
+    const e = await errToast(p); ok(!e, where, `error message on load: ${e}`);
+    await checkArea(p, `${where} / stack`, ".left", `stack_${where}`);
+    for (const tb of TABS) {
+      await tab(p, tb);
+      await checkArea(p, `${where} / ${tb}`, `#tab-${tb}`, `${where}_${tb}`);
+      const e2 = await errToast(p); ok(!e2, `${where} / ${tb}`, `error message: ${e2}`); if (e2) await clearToast(p);
+    }
+    await tab(p, "field");
+    if (pageErrors.length) { fail(where, "script errors: " + pageErrors.join(" | ")); pageErrors.length = 0; }
+  }
+
+  /* 2. workflows on the 980 nm template */
+  console.log("2. workflows");
+  await loadTemplate(p, "tpl-gaas_980");
+  const g0 = await p.evaluate(() => S.analysis.results.threshold_gain);
+
+  // edit a thickness in the layer editor, then undo / redo
+  {
+    const w = "edit + undo";
+    await p.click('[data-view="list"]').catch(() => {});
+    await p.evaluate(() => { const r = document.querySelector('#stack .row[data-path="stack,1"]'); r && r.click(); });
+    await idle(p);
+    const inp = p.locator('input[data-f="thickness"]').first();
+    if (ok(await inp.count(), w, "no thickness box in the layer editor")) {
+      const v0 = +(await inp.inputValue());
+      await inp.fill(String(v0 * 1.05)); await inp.dispatchEvent("change"); await p.click("#btn-run"); await idle(p, 300);
+      const g1 = await p.evaluate(() => S.analysis.results.threshold_gain);
+      ok(Math.abs(g1 - g0) > 1e-6, w, "changing a spacer thickness did not change g_th");
+      await p.click("#btn-undo"); await p.click("#btn-run"); await idle(p, 300);
+      const g2 = await p.evaluate(() => S.analysis.results.threshold_gain);
+      ok(Math.abs(g2 - g0) < 1e-9 * g0, w, `undo did not restore g_th (${g2} vs ${g0})`);
+      await p.click("#btn-redo"); await p.click("#btn-run"); await idle(p, 300);
+      ok(Math.abs((await p.evaluate(() => S.analysis.results.threshold_gain)) - g1) < 1e-9 * g1, w, "redo did not restore the edit");
+      await p.click("#btn-undo"); await p.click("#btn-run"); await idle(p, 300);
+    }
+    await p.keyboard.press("Escape");
+  }
+
+  // save, then reopen the saved file
+  {
+    const w = "save / reopen";
+    const dl = p.waitForEvent("download", { timeout: 15000 }).catch(() => null);
+    await p.evaluate(() => document.querySelector('[data-act="save"]').click());
+    const d = await dl;
+    if (ok(d, w, "Save design gave no file")) {
+      const f = path.join(OUT, "saved.vcsel.json"); fs.mkdirSync(OUT, { recursive: true }); await d.saveAs(f);
+      const saved = JSON.parse(fs.readFileSync(f, "utf8"));
+      ok(saved.stack && saved.stack.length, w, "saved file has no stack");
+      await loadTemplate(p, "tpl-gan_418_wpe");
+      await p.setInputFiles("#file-input", f); await idle(p, 600);
+      const g = await p.evaluate(() => S.analysis.results.threshold_gain);
+      ok(Math.abs(g - g0) < 1e-9 * g0, w, `reopened design gives g_th ${g}, saved one ${g0}`);
+    }
+  }
+
+  // every CSV export
+  {
+    const acts = await p.evaluate(() => [...new Set([...document.querySelectorAll('[data-act^="csv-"]')].map((b) => b.dataset.act))]);
+    await tab(p, "refl");
+    for (const a of acts) {
+      const dl = p.waitForEvent("download", { timeout: 15000 }).catch(() => null);
+      await p.evaluate((x) => document.querySelector(`[data-act="${x}"]`).click(), a);
+      const d = await dl;
+      if (ok(d, "export", `${a} gave no file`)) {
+        const f = path.join(OUT, "export.tmp"); await d.saveAs(f);
+        const txt = fs.readFileSync(f, "utf8");
+        ok(txt.split("\n").length > 3, "export", `${a} file is nearly empty`);
+        ok(!/\bNaN\b|undefined/.test(txt), "export", `${a} file contains NaN or undefined`);
+      }
+    }
+    await tab(p, "field");
+  }
+
+  // .vrt import (the example files in the repository)
+  for (const f of fs.readdirSync(path.join(REPO, "examples")).filter((x) => x.endsWith(".vrt"))) {
+    await clearToast(p);
+    await p.setInputFiles("#file-input", path.join(REPO, "examples", f)); await idle(p, 600);
+    const a = await p.evaluate(() => S.analysis && S.analysis.results);
+    ok(a && a.threshold_gain > 0, `import ${f}`, "no threshold after importing");
+    await checkArea(p, `import ${f} / field`, "#tab-field", `vrt_${f}`);
+  }
+
+  // Tune cavity and Center wells keep the cavity on λ_design
+  {
+    await loadTemplate(p, "tpl-gaas_980");
+    await p.evaluate(() => { S.design.design_wavelength = 975; document.querySelector("#design-lambda").value = 975; });
+    await p.click("#btn-tune"); await idle(p, 400);
+    const lam = await p.evaluate(() => S.analysis.results.wavelength);
+    ok(Math.abs(lam - 975) < 0.05, "tune cavity", `cavity at ${lam} nm after tuning to 975 nm`);
+    await p.click("#btn-undo"); await idle(p);
+    await loadTemplate(p, "tpl-gaas_980");
+    await p.click("#btn-center"); await idle(p, 400);
+    const e = await errToast(p); ok(!e, "center wells", e);
+    ok(Math.abs((await p.evaluate(() => S.analysis.results.wavelength)) - 980) < 0.05, "center wells", "cavity moved off 980 nm");
+  }
+
+  // DBR tab: inserting the unedited mirror changes nothing
+  {
+    await loadTemplate(p, "tpl-gaas_980");
+    await tab(p, "dbr");
+    const before = await p.evaluate(() => designJSON());
+    await p.click("#btn-dbr-insert"); await idle(p, 300);
+    ok((await p.evaluate(() => designJSON())) === before, "DBR insert", "inserting the unedited DBR changed the design");
+  }
+
+  // Sweep: 5 points of the top-DBR pairs
+  {
+    await tab(p, "sweep");
+    await p.fill("#sw-n", "5"); await p.dispatchEvent("#sw-n", "change");
+    await p.click("#sw-run");
+    await p.waitForFunction(() => SW && SW.data && !SW.running, null, { timeout: 120000 }).catch(() => {});
+    await idle(p, 300);
+    // the plot is redrawn after the last point; give it a moment
+    await p.waitForFunction(() => { const el = document.querySelector("#plot-sweep"); return el.data && Math.max(...el.data.map((t) => (t.x || []).length)) >= 5; }, null, { timeout: 10000 }).catch(() => {});
+    const n = await p.evaluate(() => { const el = document.querySelector("#plot-sweep"); return el.data ? Math.max(...el.data.map((t) => (t.x || []).length)) : 0; });
+    const info = await p.evaluate(() => JSON.stringify((document.querySelector("#plot-sweep").data || []).map((t) => [t.name, t.x, t.y])).slice(0, 600));
+    ok(n >= 5, "sweep", `sweep plot has ${n} points, expected 5: ${info}`);
+    await checkArea(p, "sweep (run)", "#tab-sweep", "sweep_run");
+  }
+
+  // Gain & Current: on, aperture, every plot view and both Γ models; then off again
+  {
+    await tab(p, "active");
+    await p.check("#ar-on"); await idle(p, 300);
+    await p.fill("#ar-d", "10"); await p.press("#ar-d", "Enter"); await idle(p, 300);
+    const am = await p.evaluate(() => S.analysis.results.active_model);
+    if (ok(am && am.threshold && am.threshold.I_th_mA > 0, "gain & current", "no threshold current")) {
+      ok(am.wells && am.wells.thresholds.length >= 7, "gain & current", "no wells comparison");
+    }
+    for (const v of ["modal", "material", "single"]) for (const m of ["rolloff", "linear"]) {
+      await p.selectOption("#ar-gview", v); await p.selectOption("#ar-gmodel", m).catch(() => {}); await idle(p, 300);
+      await checkArea(p, `gain & current (${v}, ${m})`, "#tab-active", `ar_${v}_${m}`);
+    }
+    await p.selectOption("#ar-route", "N"); await idle(p, 300);
+    await checkArea(p, "gain & current (N route, no A B C)", "#tab-active", "ar_N");
+    await p.selectOption("#ar-route", "J"); await idle(p, 300);
+    await p.uncheck("#ar-on"); await idle(p, 300);
+    ok(Math.abs((await p.evaluate(() => S.analysis.results.threshold_gain)) - g0) < 1e-9 * g0, "gain & current", "turning the tab on/off changed g_th");
+  }
+
+  // interface roughness on raises g_th; off restores it
+  {
+    await tab(p, "results");
+    await p.check("#rg-on"); await p.fill("#rg-sigma", "2"); await p.dispatchEvent("#rg-sigma", "change"); await p.click("#btn-run"); await idle(p, 300);
+    const r = await p.evaluate(() => S.analysis.results);
+    ok(r.threshold_gain > g0 && r.alpha_scatter > 0, "roughness", `σ = 2 nm: g_th ${r.threshold_gain} (smooth ${g0}), α_scatter ${r.alpha_scatter}`);
+    await checkArea(p, "results (roughness on)", "#tab-results", "rough_on");
+    await p.uncheck("#rg-on"); await p.click("#btn-run"); await idle(p, 300);
+    ok(Math.abs((await p.evaluate(() => S.analysis.results.threshold_gain)) - g0) < 1e-9 * g0, "roughness", "turning roughness off did not restore g_th");
+  }
+
+  // Design Notes: edit and keep
+  {
+    await tab(p, "notes");
+    await p.click("#notes-edit");
+    await p.fill("#design-notes", "Test note: Al0.3Ga0.7As spacer, 1e18 cm^-3.");
+    await p.click("#notes-edit"); await idle(p);
+    const h = await p.evaluate(() => [document.querySelector("#notes-view").innerHTML, S.design.notes]);
+    ok(/Al<sub>0\.3<\/sub>Ga<sub>0\.7<\/sub>As/.test(h[0]) && /<sup>-3<\/sup>/.test(h[0]), "design notes", "formatted view lacks sub/superscripts");
+    ok(h[1].startsWith("Test note"), "design notes", "note not stored in the design");
+  }
+
+  // Materials: every material draws n and k without NaN
+  {
+    await tab(p, "materials");
+    const mats = await p.evaluate(() => [...document.querySelectorAll("#m-mat option")].map((o) => o.value));
+    for (const m of mats) {
+      await p.selectOption("#m-mat", m); await idle(p, 100);
+      const r = await p.evaluate(() => { const d = document.querySelector("#plot-mat").data || []; const ys = d.flatMap((t) => t.y || []); return { n: ys.length, bad: ys.filter((v) => v != null && !Number.isFinite(+v)).length }; });
+      ok(r.n > 10 && !r.bad, `material ${m}`, `${r.n} points, ${r.bad} not finite`);
+      const e = await errToast(p); ok(!e, `material ${m}`, e); if (e) await clearToast(p);
+    }
+    await checkArea(p, "materials (last)", "#tab-materials", "materials");
+  }
+  if (pageErrors.length) { fail("workflows", "script errors: " + pageErrors.join(" | ")); pageErrors.length = 0; }
+
+  /* 3. browser zoom: CSS viewport of a 1333 × 740 window at 80% ... 150% zoom */
+  console.log("3. zoom levels");
+  const zooms = [[80, 1666, 925], [90, 1481, 822], [100, 1333, 740], [110, 1212, 673], [125, 1066, 592], [150, 889, 600]];
+  for (const act of ["tpl-gaas_980", "tpl-gan_418_wpe"]) {
+    await p.setViewportSize({ width: 1333, height: 740 });
+    await loadTemplate(p, act);
+    await tab(p, "active"); await p.check("#ar-on"); await p.fill("#ar-d", "10"); await p.press("#ar-d", "Enter"); await idle(p, 300);
+    for (const tb of TABS) {
+      await tab(p, tb);
+      for (const [z, w, h] of zooms) {
+        await p.setViewportSize({ width: w, height: h }); await sleep(450); await idle(p, 150);
+        await checkArea(p, `${act.replace("tpl-", "")} / ${tb} @ ${z}%`, `#tab-${tb}`, `zoom_${act}_${tb}_${z}`);
+        // the stack panel and the tab panel must not cover each other
+        const cover = await p.evaluate(() => {
+          const a = document.querySelector(".left").getBoundingClientRect(), b = document.querySelector(".right").getBoundingClientRect();
+          return Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+        });
+        ok(cover < 4, `${act.replace("tpl-", "")} / ${tb} @ ${z}%`, "stack panel and tab panel overlap");
+      }
+      await p.setViewportSize({ width: 1333, height: 740 }); await sleep(300);
+    }
+    await tab(p, "active"); await p.uncheck("#ar-on"); await idle(p);
+  }
+  if (pageErrors.length) fail("zoom", "script errors: " + pageErrors.join(" | "));
+
+  await browser.close();
+  srv.kill();
+  console.log(`\n${checks} checks in ${Math.round((Date.now() - t0) / 1000)} s: ${failures.length ? failures.length + " failed" : "all passed"}`);
+  if (failures.length) {
+    const uniq = [...new Set(failures)];
+    console.log(uniq.map((f) => " - " + f).join("\n"));
+    console.log(`Screenshots of the failures: ${OUT}`);
+  }
+  process.exit(failures.length ? 1 : 0);
+})().catch((e) => { console.error(e); process.exit(2); });

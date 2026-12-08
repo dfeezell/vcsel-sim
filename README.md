@@ -73,6 +73,14 @@ spec = reflectance_spectrum(s, 900, 1060, 1001, part="bottom_dbr")   # passive m
 
 Run the tests with `pip install pytest` then `pytest`.
 
+The user interface has its own browser test (`tests/browser/`): it opens the site in headless Chromium, loads
+every template, visits every tab, checks plots, text overlap, panel overflow and NaN values at browser zoom
+80–150%, and runs the main workflows (edit and undo, save and reopen, `.vrt` import, CSV exports, Tune cavity,
+DBR insert, Sweep, Gain & Current, roughness, Design Notes, Materials). It needs Node.js and Playwright:
+
+    npm install playwright && npx playwright install chromium
+    node tests/browser/ui_test.js            # about 4 minutes; --quick for two templates
+
 ## Repository layout
 
 | Path | Contents |
@@ -80,7 +88,7 @@ Run the tests with `pip install pytest` then `pytest`.
 | `vcsel_sim/` | Python engine: `structure` (layers and groups), `materials`, `tmm` (transfer matrices), `laser` (threshold, field, budget, reflectance, tuning), `vrt` (Vertical file reader), `export` (CSV), `templates`, `api` (JSON functions used by the web page) |
 | `index.html`, `web/` | The browser interface. It loads the Python engine with [Pyodide](https://pyodide.org) and plots with [Plotly](https://plotly.com/javascript/). |
 | `examples/` | Example designs, including the ECE 577 `.vrt` file |
-| `tests/` | Validation against Vertical and physics checks |
+| `tests/` | Validation against Vertical and physics checks; `tests/browser/` browser test of the user interface |
 
 ## Planned
 

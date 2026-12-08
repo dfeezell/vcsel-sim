@@ -277,7 +277,10 @@ document.addEventListener("keydown", (e) => {
 function changed(rerun = true) {
   S.dirty = true; S.refl = null; snapshot();          // spectra of the old design must not be exported or shown
   try { S.nodeInfo = call("node_info", designJSON()); } catch (e) { S.nodeInfo = null; toast(e.message, true); }
-  renderStack(); renderProps(); persist();
+  renderStack();
+  // an edit committed by leaving a box (its change event fires during blur) cannot replace that box right away
+  try { renderProps(); } catch (e) { setTimeout(() => renderProps(), 0); }
+  persist();
   if (rerun) autoRun();
 }
 const autoRun = debounce(() => withBusy(runAll), 250);
@@ -726,6 +729,11 @@ function notesView() {
   v.innerHTML = t.trim() ? subHTML(t).replace(/\^(−?-?\d+)/g, "<sup>$1</sup>").replace(/\blambda\b/g, "λ").replace(/(\d) um\b/g, "$1 µm") : '<span class="hint">No notes yet. Click Edit to add some.</span>';
 }
 function notesEdit(on) {
+  if (notesEdit.busy) return;                            // hiding the focused textarea fires its blur: no re-entry
+  notesEdit.busy = true;
+  try { notesEditNow(on); } finally { notesEdit.busy = false; }
+}
+function notesEditNow(on) {
   $("#design-notes").style.display = on ? "" : "none"; $("#notes-view").style.display = on ? "none" : "";
   $("#notes-edit").textContent = on ? "Done" : "Edit";
   if (on) $("#design-notes").focus(); else notesView();
