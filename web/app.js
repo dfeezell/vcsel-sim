@@ -4,7 +4,7 @@
  */
 "use strict";
 
-const PY_FILES = ["__init__.py", "_tables.py", "materials.py", "structure.py", "tmm.py", "laser.py", "cavity.py", "fca.py", "gain.py", "retarget.py",
+const PY_FILES = ["__init__.py", "_tables.py", "materials.py", "structure.py", "tmm.py", "laser.py", "cavity.py", "fca.py", "gain.py", "retarget.py", "measured.py",
   "vrt.py", "vrt_write.py", "export.py", "templates.py", "api.py"];
 
 const LAYER_TYPES = [["undoped", "undoped"], ["n-type", "n-type"], ["p-type", "p-type"], ["active", "active (gain)"],
@@ -134,7 +134,7 @@ async function boot() {
     S.api = S.py.pyimport("vcsel_sim.api");
     S.materials = call("material_catalog").materials;
     S.materials.forEach((m) => (S.matByKey[m.key] = m));
-    initMaterialsTab(); initDbrTab(); initDbrExtras(); initStackViews(); initSweepTab(); if (typeof initActiveTab === "function") initActiveTab();
+    initMaterialsTab(); initDbrTab(); initDbrExtras(); initStackViews(); initSweepTab(); if (typeof initActiveTab === "function") initActiveTab(); if (typeof initMeasured === "function") initMeasured();
     ["#plot-field", "#plot-refl", "#plot-sweep", "#plot-mat", "#plot-dbr", "#plot-dbr-pairs", "#plot-ar-gain", "#plot-ar-li", "#plot-ar-spec"].forEach((sel) => addPlotBar($(sel)));
     let start = "gaas_980";
     try { const saved = localStorage.getItem("vcsel-design"); if (saved) { setDesign(JSON.parse(saved), false); start = null; } } catch (e) { /* ignore */ }
@@ -176,6 +176,7 @@ function parentList(path) {
 
 function setDesign(d, rerun = true) {
   S.design = d; tagIds(d.stack); S.collapsed.clear(); S.analysis = null; S.refl = null;
+  if (typeof msDesignChanged === "function") msDesignChanged();
   // a newly loaded design always re-fills the DBR tab from its own mirrors; if the design has no mirror
   // group for the current view (e.g. a top DBR only), switch to the mirror it does have
   S.dbrAuto = true; S.dbr = null;
@@ -276,6 +277,7 @@ document.addEventListener("keydown", (e) => {
 });
 function changed(rerun = true) {
   S.dirty = true; S.refl = null; snapshot();          // spectra of the old design must not be exported or shown
+  if (typeof msDesignChanged === "function") msDesignChanged();
   try { S.nodeInfo = call("node_info", designJSON()); } catch (e) { S.nodeInfo = null; toast(e.message, true); }
   renderStack();
   // an edit committed by leaving a box (its change event fires during blur) cannot replace that box right away
@@ -876,6 +878,7 @@ function plotField() {
     const f = A.field;
     traces.push({ x: f.z.map((z) => xmap(z, P)), y: f.E2, name: "|E|²", type: "scatter", mode: "lines", line: { color: "#d9480f", width: 1.5 },
       yaxis: "y", hovertemplate: "|E|² = %{y:.5g}<extra></extra>" });
+    const side = typeof mlFieldTrace === "function" ? mlFieldTrace(P) : null; if (side) traces.push(side);
   }
   const shapes = []; const annotations = [];
   if ($("#f-shade").checked) {
@@ -983,6 +986,7 @@ function runRefl() {
   const pts = readNum("#r-pts", { min: 51, max: 20001, int: true, label: "Points", def: 2001 });
   const opts = { lambda_min: lo, lambda_max: hi, points: pts, parts, threshold: stopThr("#r-thr") };
   try { S.refl = call("reflectance", designJSON(), JSON.stringify(opts)); } catch (e) { toast(e.message, true); return; }
+  if (typeof msAfterRefl === "function") msAfterRefl();
   plotRefl();
 }
 function plotRefl() {
@@ -998,6 +1002,7 @@ function plotRefl() {
     if (mode === "phase" || mode === "both") traces.push({ ...base, y: sp.phase_deg, yaxis: mode === "both" ? "y2" : "y", showlegend: mode !== "both",
       line: { color: PART_COLOR[p], width: 1.2, dash: mode === "both" ? "dot" : "solid" }, hovertemplate: "φ = %{y:.2f}°<extra></extra>" });
   }
+  if (typeof msTraces === "function") traces.push(...msTraces(mode));
   const yt = { R: "Reflectance R", logR: "Reflectance R (log scale)", T: "Transmission T", loss: "1 − R", phase: "Phase of r (deg)", both: "Reflectance R" }[mode];
   const layout = {
     font: PLOT_FONT, margin: { l: 70, r: mode === "both" ? 70 : 24, t: 14, b: 56 }, paper_bgcolor: "#fff", plot_bgcolor: "#fff", showlegend: legendOn("#tab-refl"),
@@ -1024,6 +1029,7 @@ function plotRefl() {
   $("#refl-table").innerHTML = `<table class="t"><thead><tr><th>Spectrum</th><th class="r">R at λ<sub>design</sub></th><th class="r">phase (°)</th><th class="r">T at λ<sub>design</sub></th><th class="r">R<sub>max</sub></th><th class="r">λ at R<sub>max</sub> (nm)</th><th class="r">stopband, R ≥ ${thr ?? 0.99} (nm)</th><th class="r">width (nm)</th><th class="r">center (nm)</th></tr></thead><tbody>${rows.join("")}</tbody></table>
     <p class="note">The top of a DBR stopband is very flat, so λ at R<sub>max</sub> can sit several nm from the design wavelength when the two mirror materials absorb differently (the standing wave moves from the low-index layers on the short-wavelength side to the high-index layers on the long side). The stopband center is the better measure of where the mirror is centered.</p>
     ${notes.map((e) => `<p class="note">${esc(e)}</p>`).join("")}${errs.map((e) => `<p class="note" style="color:var(--warn)">${esc(e)}</p>`).join("")}`;
+  if (typeof msTable === "function") msTable();
 }
 $("#btn-refl").addEventListener("click", busy(() => runRefl(), "Computing spectra…"));
 ["#r-min", "#r-max", "#r-pts"].forEach((sel) => $(sel).addEventListener("change", busy(() => runRefl(), "Computing spectra…")));
@@ -1743,19 +1749,24 @@ $("#btn-tune").addEventListener("click", busy(() => {
     else toast(`Tune cavity failed: no thickness of the ${rep.chosen || "marked layer(s)"} between 2% and 10× of the present value puts the resonance at ${fmt(S.design.design_wavelength, 6)} nm (closest ${rep.resonance.toFixed(2)} nm). The design is unchanged. Mark a thicker layer, or a layer on the other side of the wells.`, true, 9000);
   } catch (e) { toast(e.message, true, 6000); }
 }, "Tuning the cavity…"));
-$("#btn-center").addEventListener("click", () => {
+function centerWells(objective) {
   withBusy(() => {
     try {
-      const r = call("center_wells", designJSON(), S.design.design_wavelength);
+      const r = call("center_wells", designJSON(), S.design.design_wavelength, objective);
       const rep = r.report;
       const walkPair = (a, b) => a.forEach((it, i) => { if (it.kind === "group") walkPair(it.children, b[i].children); else it.thickness = +(+b[i].thickness).toPrecision(9); });
       walkPair(S.design.stack, r.design.stack);
       changed(false); runAll();
       const ch = (x) => `${x.name} ${fmt(x.old, 5)} → ${fmt(x.new, 5)} ${x.unit}`;
-      toast(`Wells centered: Γenh ${fmt(rep.enhancement_before, 4)} → ${fmt(rep.enhancement_after, 4)}, resonance ${fmt(rep.resonance, 7)} nm. ${[...rep.above, ...rep.below].map(ch).join("; ")}.` +
-        (rep.at_limit ? " The upper layer reached its minimum thickness: mark a thicker layer above the wells to center them fully." : "") + " Undo reverts it.", !!rep.at_limit, 10000);
+      const B = rep.before || {}, Af = rep.after || {};
+      const gtxt = (g) => (Number.isFinite(g) ? fmt(g, 5) : "—");
+      toast(`${objective === "threshold" ? "Wells placed for the lowest gth" : "Wells centered"}: Γenh ${fmt(B.enhancement, 4)} → ${fmt(Af.enhancement, 4)}, gth ${gtxt(B.g_th)} → ${gtxt(Af.g_th)} cm⁻¹, resonance ${fmt(rep.resonance, 7)} nm. ${[...rep.above, ...rep.below].map(ch).join("; ")}.` +
+        (rep.at_limit ? " The upper layer reached its minimum thickness: mark a thicker layer above the wells to center them fully." : "") +
+        (rep.note ? " " + rep.note : "") + " Undo reverts it.", !!rep.at_limit, rep.note ? 16000 : 10000);
     } catch (e) { toast(e.message, true, 9000); }
-  }, "Centering the wells…");
-});
+  }, objective === "threshold" ? "Finding the lowest-threshold position…" : "Centering the wells…");
+}
+$("#cw-enh").addEventListener("click", () => centerWells("enhancement"));
+$("#cw-gth").addEventListener("click", () => centerWells("threshold"));
 
 boot();

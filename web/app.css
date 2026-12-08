@@ -378,3 +378,13 @@ body.is-busy, body.is-busy * { cursor: progress !important; }
 .nw-legend i { display: inline-block; width: 22px; height: 2px; border-radius: 1px; margin-right: 5px; }
 #ar-nw-table .hint { text-align: center; margin: 2px 0 0; }
 #ar-out .res-table { margin-bottom: 4px; }
+
+/* longitudinal mode list (Results tab) and measured-reflectance row */
+#ml-box { margin-top: 14px; border-top: 1px solid #dee2e6; padding-top: 6px; }
+.ml-table tr.ml-main td { background: #fff4e6; }
+.ml-table td .btn.sm { padding: 1px 6px; }
+#ms-row { border-top: 1px dashed #dee2e6; }
+/* the mode list sits under the results table: scroll the whole tab, not the table alone */
+#tab-results #results { flex: none; overflow: visible; }
+/* tables under a plot keep their full height (overflow-x would otherwise let the flex column shrink them); the tab scrolls */
+.tab > .table-scroll { flex: none; }

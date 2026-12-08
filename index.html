@@ -10,7 +10,7 @@
 <meta name="description" content="Browser-based 1D transfer-matrix VCSEL design tool: layer stacks, threshold gain, standing-wave field, mirror reflectance.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="web/app.css?v=3.95">
+<link rel="stylesheet" href="web/app.css?v=3.96">
 <script src="https://cdn.jsdelivr.net/npm/plotly.js-dist-min@2.35.2/plotly.min.js"></script>
 <script src="https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js"></script>
 </head>
@@ -86,7 +86,13 @@
       <input type="number" id="design-temp" step="1" min="-273" max="1000" style="width:4.5em"> °C
     </label>
     <button class="btn" id="btn-tune" title="Vertical's Marks / Force Wave: scale the marked layers so the cavity resonates at the design wavelength">Tune cavity</button>
-    <button class="btn" id="btn-center" title="Slide the wells onto a standing-wave peak: scales the marked layer above the wells and re-tunes the marked layer below them so the cavity stays resonant at λ design">Center wells</button>
+    <div class="menu">
+      <button class="btn" id="btn-center" data-menu="center" title="Slide the wells along the standing wave: scales the marked layer above the wells and re-tunes the marked layer below them so the cavity stays resonant at λ design">Center wells ▾</button>
+      <div class="menu-list" id="menu-center">
+        <button id="cw-enh" title="Put the wells where the standing wave is strongest (largest gain enhancement factor Γenh). The usual choice.">Maximize Γ<sub>enh</sub>: wells on the standing-wave peak</button>
+        <button id="cw-gth" title="Choose the position with the lowest threshold material gain gth (a full threshold solve at each trial position): includes the change of Γ and the absorption of the layers that move. Keeps the cavity order. Slower.">Minimize g<sub>th</sub>: includes losses of the moved layers (slower)</button>
+      </div>
+    </div>
     <button class="btn" id="btn-retarget" title="Scale the whole design to another wavelength (keeps every layer's optical thickness, with dispersion) and check for absorbing layers">Retarget λ…</button>
     <button class="btn primary" id="btn-run" title="Threshold + full analysis (Ctrl+Enter)">▶ Analyze</button>
   </div>
@@ -167,8 +173,20 @@
         <button class="btn" id="btn-refl">Calculate</button>
         <button class="btn sm" data-act="csv-reflectance">CSV</button>
       </div>
+      <div class="plot-opts" id="ms-row">
+        <button class="btn sm" id="ms-load" title="A text or CSV file with two columns: wavelength (nm, µm or Å, detected) and R (0–1 or %, detected). Lines that do not start with two numbers are skipped. Kept for this session only, not saved in the design.">Load measured R(λ)…</button>
+        <input type="file" id="ms-file" accept=".csv,.txt,.dat,.tsv,text/plain,text/csv" style="display:none">
+        <span id="ms-name" class="note" style="margin:0">none loaded</span>
+        <label title="Which side the measurement was taken from (the whole wafer, as grown)">Compare with <select id="ms-part"><option value="full_top">whole wafer, from top</option><option value="full_bottom">whole wafer, from substrate</option></select></label>
+        <label title="Range searched for the thickness scale factor s">s from <input type="number" id="ms-smin" value="0.9" min="0.5" max="0.999" step="0.01" style="width:64px"> to <input type="number" id="ms-smax" value="1.1" min="1.001" max="1.5" step="0.01" style="width:64px"></label>
+        <button class="btn sm" id="ms-fit" title="Find one factor s that multiplies every layer thickness and best matches the measured R (least squares)" disabled>Fit thickness scale</button>
+        <button class="btn sm" id="ms-apply" title="Multiply every layer thickness in the design by the fitted s (Undo reverts it)" disabled>Apply s to design</button>
+        <button class="btn sm" id="ms-clear" disabled>Clear</button>
+        <button class="btn sm" id="ms-csv">CSV</button>
+      </div>
       <div id="plot-refl" class="plot"></div>
       <div id="refl-table" class="table-scroll"></div>
+      <div id="ms-table" class="table-scroll"></div>
       <p class="note">Mirror reflectance is computed for the as-grown (passive) structure: active layers carry no gain, so there is no threshold-gain spike. "From cavity" means light incident from the cavity layer next to the mirror (taken as lossless), with the phase referenced to the mirror interface.</p>
     </div>
 
@@ -262,6 +280,7 @@
         <label title="Debye–Waller: all coherent power lost at the interface is counted as scattered out of the mode, the upper bound (short correlation length compared with λ is NOT assumed). Névot–Croce: limit of a very short correlation length, where the roughness acts like a thin graded layer: reflection drops slightly but almost no power is lost.">Model <select id="rg-model"><option value="debye_waller">Debye–Waller (upper bound on loss)</option><option value="nevot_croce">Névot–Croce (no-loss limit)</option></select></label>
       </div>
       <div id="results"></div>
+      <div id="ml-box" class="table-scroll"></div>
     </div>
 
     <div class="tab" id="tab-active">
@@ -363,12 +382,13 @@
 </dialog>
 <div id="toast" class="toast"></div>
 
-<script src="web/about.js?v=3.95"></script>
-<script src="web/stackviz.js?v=3.95"></script>
-<script src="web/app.js?v=3.95"></script>
-<script src="web/editor.js?v=3.95"></script>
-<script src="web/sweep.js?v=3.95"></script>
-<script src="web/active.js?v=3.95"></script>
-<script src="web/retarget.js?v=3.95"></script>
+<script src="web/about.js?v=3.96"></script>
+<script src="web/stackviz.js?v=3.96"></script>
+<script src="web/app.js?v=3.96"></script>
+<script src="web/editor.js?v=3.96"></script>
+<script src="web/sweep.js?v=3.96"></script>
+<script src="web/active.js?v=3.96"></script>
+<script src="web/retarget.js?v=3.96"></script>
+<script src="web/measured.js?v=3.96"></script>
 </body>
 </html>

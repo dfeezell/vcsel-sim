@@ -10,7 +10,7 @@ import math
 
 import numpy as np
 
-from . import materials, laser, tmm, vrt, export, templates, cavity, fca, gain, retarget as _rt
+from . import materials, laser, tmm, vrt, export, templates, cavity, fca, gain, retarget as _rt, measured as _meas
 from .structure import Structure
 
 
@@ -292,6 +292,34 @@ def reflectance(design_json, options_json="{}"):
         return fail(e)
 
 
+def compare_measured(design_json, options_json="{}"):
+    """Measured R(lambda) against the design: options {"wavelength": [...nm], "R": [...0-1], "part": "full_top" |
+    "full_bottom", "fit": bool, "s_min": 0.9, "s_max": 1.1}. See measured.compare_measured."""
+    try:
+        s = _structure(design_json)
+        o = json.loads(options_json or "{}")
+        part = o.get("part", "full_top")
+        if part not in ("full_top", "full_bottom"):
+            raise ValueError("Measured reflectance is compared with the whole wafer, from the top or the substrate.")
+        r = _meas.compare_measured(s, o.get("wavelength") or [], o.get("R") or [], part, bool(o.get("fit")),
+                                   float(o.get("s_min", 0.9)), float(o.get("s_max", 1.1)))
+        return ok({"compare": r})
+    except Exception as e:
+        return fail(e)
+
+
+def longitudinal_modes(design_json, options_json="{}"):
+    """Longitudinal modes of the design (measured.longitudinal_modes). options {"wavelength": main mode nm}."""
+    try:
+        s = _structure(design_json)
+        o = json.loads(options_json or "{}")
+        lam = o.get("wavelength")
+        r = _meas.longitudinal_modes(s, {"wavelength": float(lam)} if lam else None)
+        return ok({"modes": r})
+    except Exception as e:
+        return fail(e)
+
+
 def export_vrt(design_json, threshold_gain=0.0):
     """Design -> older-format Vertical .vrt, returned base64-encoded."""
     try:
@@ -329,12 +357,14 @@ def tune_cavity(design_json, target=None):
         return fail(e)
 
 
-def center_wells(design_json, target=None):
+def center_wells(design_json, target=None, objective="enhancement"):
     """Slide the active region onto a standing-wave peak (marked layer above the wells) while keeping the
-    cavity resonant (marked layer below), see retarget.center_wells."""
+    cavity resonant (marked layer below), see retarget.center_wells. objective: "enhancement" | "threshold"."""
     try:
         s = _structure(design_json)
-        rep = _rt.center_wells(s, target)
+        if objective not in ("enhancement", "threshold"):
+            raise ValueError(f"Unknown Center wells objective {objective!r}.")
+        rep = _rt.center_wells(s, target, objective=objective)
         return ok({"design": s.to_dict(), "report": rep})
     except Exception as e:
         return fail(e)

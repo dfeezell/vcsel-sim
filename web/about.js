@@ -1,6 +1,6 @@
 /* Help & Theory text for the "Help & Theory" tab. */
 window.ABOUT_HTML = `
-<p class="note"><b>Version 3.95</b> (December 2026). This tab is a short summary. The full <a href="docs/GAMMA-VCSEL_Manual.pdf" target="_blank" rel="noopener">user manual (PDF)</a> covers operation, the physics, assumptions and limitations in detail.</p>
+<p class="note"><b>Version 3.96</b> (December 2026). This tab is a short summary. The full <a href="docs/GAMMA-VCSEL_Manual.pdf" target="_blank" rel="noopener">user manual (PDF)</a> covers operation, the physics, assumptions and limitations in detail.</p>
 <h2>Getting started</h2>
 <p>The quickest start is <b>File ▸ Templates</b>, grouped by material system (GaAs, InP, GaN). Each template follows a published device, and its <b>Design Notes</b> tab gives
 the source paper, the published layer values, and every choice made where the paper is silent (for example spacer thicknesses solved to put the wells on a standing-wave peak).
@@ -79,6 +79,13 @@ huge spike at the cavity wavelength. “Top DBR (from cavity)” is the reflecta
 The top of a stopband is very flat, so λ at R<sub>max</sub> can lie several nm from the design wavelength when the two mirror materials absorb differently:
 the standing wave sits mainly in the low-index layers at the short-wavelength side of the band and in the high-index layers at the long-wavelength side.
 The stopband center is the better measure of where a mirror is centered, and the laser locks to the cavity resonance, not to R<sub>max</sub>.</p>
+<h3>Measured reflectance</h3>
+<p><b>Load measured R(λ)…</b> on the Reflectance tab overlays a measured spectrum (two columns: wavelength in nm, µm or Å, and R as a fraction or in %, detected automatically)
+on the computed whole-wafer spectrum from the top or from the substrate. The table compares the band where R ≥ 90% of its peak (cavity dip bridged), its center and the cavity dip,
+with the RMS difference in R. <b>Fit thickness scale</b> finds one factor s that multiplies every layer thickness (not the exit medium or substrate) to best match the measurement,
+by least squares over the measured range: a growth-rate calibration. Indices and absorption stay as in the design. <b>Apply s</b> writes it into the design (undoable).
+The measured data are kept for the session only, not saved in the design. Not included yet: separate factors per material or mirror, and the incoherent reflection
+from the back of a transparent polished substrate.</p>
 <h3>Parameter sweep</h3>
 <p>The <b>Gain &amp; Current</b> tab (optional, off by default) converts the threshold gain into threshold carrier density, current density and current with a gain curve for one quantum well (Coldren Tables 4.4 and 4.5, a fit to your own points, or custom fit parameters). Two routes: g(J), where J<sub>th</sub> = N<sub>w</sub>J<sub>w</sub>(g<sub>th</sub>), or g(N) with J<sub>w</sub> = qd(AN + BN² + CN³). Following Coldren, J = η<sub>i</sub>I/A is the current that reaches the wells, so I<sub>th</sub> = J<sub>th</sub>A/η<sub>i</sub>, with the same η<sub>i</sub> as the Results tab. An optional gain spectrum (measured CSV, or peak + FWHM) accounts for gain–mode detuning. The gain plot compares 1 to 7 wells in the same cavity, with Γ(N<sub>w</sub>) from a standing-wave roll-off (default) or linear in N<sub>w</sub>, as a quick screen before a full re-solve. It also gives first-order relaxation-resonance frequency, D- and K-factors and intrinsic f<sub>3dB</sub> (Coldren Ch. 5). The numbers reproduce Coldren's Table 5.1 VCSEL and Examples 4.7 and 4.8. With it off nothing else changes. See manual Section 14.</p>
 <p><b>Interface roughness</b> (Results tab, optional, off by default) gives the interfaces an RMS roughness σ (e.g. from AFM), uniform or growing toward the top surface, with per-layer and per-group overrides. Each rough interface weakens its reflection (Debye–Waller: upper bound on the scattering loss; Névot–Croce: the no-loss limit), and the power removed appears as interface scattering in the internal loss. The Debye–Waller loss matches the total integrated scatter of scalar scattering theory, and Névot–Croce matches the Parratt recursion used in X-ray reflectometry. See manual Section 15.</p>
@@ -112,7 +119,17 @@ common factor until the cold-cavity resonance falls exactly on the design wavele
 <h3>Center wells</h3>
 <p>Tune cavity fixes the resonance but not where the wells sit in the standing wave. After adding a layer on one side of the wells (e.g. an electron-blocking layer),
 mark one layer above the wells and one below them and press <b>Center wells</b>: the upper layer is scaled to slide the wells onto a standing-wave peak (maximum Γ<sub>enh</sub>),
-and the lower layer is re-tuned after every step so the cavity stays resonant at λ<sub>design</sub>.</p>
+and the lower layer is re-tuned after every step so the cavity stays resonant at λ<sub>design</sub>.
+The menu offers a second choice, <b>Minimize g<sub>th</sub></b>: the same slide, but each trial position gets a full threshold solve, so the change of Γ and the absorption of the layers
+that move (for example lossy p-GaN) are included; it keeps the cavity order and is slower. When the wells span more than about half a standing-wave period (λ/2n), they cannot all sit
+on one peak and Γ<sub>enh</sub> hardly depends on where the block is; a note then suggests splitting the wells into groups on neighboring peaks (periodic gain).</p>
+<h3>Longitudinal modes</h3>
+<p><b>List modes</b> at the bottom of the Results tab finds every Fabry–Pérot resonance of the passive cavity inside the mirror stopband (both mirrors R ≥ 99%, seen from the cavity),
+plus the nearest one outside it on each side, and solves the exact threshold of each with the same solver as the main analysis. It gives the mode spacing, each mode's g<sub>th</sub>, Γ, Γ<sub>enh</sub>
+and α<sub>m</sub>, and g<sub>th</sub> relative to the main mode; when the Gain &amp; Current tab has a gain spectrum, each threshold is divided by the relative gain S(λ) at that mode.
+<b>Limitations:</b> the gain is the same at every wavelength (or a fixed-shape spectrum); its change with carrier density, the carrier-induced index change, spatial hole burning,
+heating and transverse modes are not included. Modes far outside the stopband would need g<sub>th</sub> above 2×10⁴ cm⁻¹ and get the cold-cavity estimate α<sub>total</sub>/Γ instead.
+It is meant for the mode spacing and for how strongly the mirrors and cavity alone favor the main mode.</p>
 
 <h3>Loss from the material table, or your own</h3>
 <p>Each model-mode layer has a <i>Real index only (k = 0)</i> box. It drops the material table's extinction coefficient so the layer's loss comes only from the α (or k) you enter. Use it when the

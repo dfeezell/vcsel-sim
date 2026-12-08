@@ -266,9 +266,12 @@ async function tab(p, name) { await p.click(`[data-tab="${name}"]`); await idle(
     ok(Math.abs(lam - 975) < 0.05, "tune cavity", `cavity at ${lam} nm after tuning to 975 nm`);
     await p.click("#btn-undo"); await idle(p);
     await loadTemplate(p, "tpl-gaas_980");
-    await p.click("#btn-center"); await idle(p, 400);
-    const e = await errToast(p); ok(!e, "center wells", e);
-    ok(Math.abs((await p.evaluate(() => S.analysis.results.wavelength)) - 980) < 0.05, "center wells", "cavity moved off 980 nm");
+    for (const [b, what] of [["#cw-enh", "max Γ_enh"], ["#cw-gth", "min g_th"]]) {
+      await p.click("#btn-center"); await p.click(b); await idle(p, 400);
+      const e = await errToast(p); ok(!e, `center wells (${what})`, e);
+      ok(Math.abs((await p.evaluate(() => S.analysis.results.wavelength)) - 980) < 0.05, `center wells (${what})`, "cavity moved off 980 nm");
+      await clearToast(p);
+    }
   }
 
   // DBR tab: inserting the unedited mirror changes nothing
@@ -324,6 +327,50 @@ async function tab(p, name) { await p.click(`[data-tab="${name}"]`); await idle(
     await checkArea(p, "results (roughness on)", "#tab-results", "rough_on");
     await p.uncheck("#rg-on"); await p.click("#btn-run"); await idle(p, 300);
     ok(Math.abs((await p.evaluate(() => S.analysis.results.threshold_gain)) - g0) < 1e-9 * g0, "roughness", "turning roughness off did not restore g_th");
+  }
+
+  // Measured reflectance: load a "measurement" made from the design with every thickness × 1.02 (in %, µm),
+  // fit the scale, apply it (undoable); then the longitudinal mode list on the Results tab
+  {
+    await loadTemplate(p, "tpl-gaas_980");
+    const csv = await p.evaluate(() => {
+      const d = JSON.parse(designJSON());
+      const sc = (items) => items.forEach((it) => { if (it.kind === "group") { if (it.grading && it.grading.thickness_nm) it.grading.thickness_nm *= 1.02; sc(it.children); } else it.thickness *= 1.02; });
+      sc(d.stack);
+      const r = call("reflectance", JSON.stringify(d), JSON.stringify({ lambda_min: 850, lambda_max: 1110, points: 1301, parts: ["full_top"] })).spectra.full_top;
+      return "# test spectrum\nwavelength_um,R_percent\n" + r.wavelength.map((l, i) => `${l / 1000},${100 * r.R[i]}`).join("\n");
+    });
+    await tab(p, "refl");
+    await p.setInputFiles("#ms-file", { name: "test_meas.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
+    await idle(p, 600);
+    const st = await p.evaluate(() => ({ n: MS.data && MS.data.lam.length, cmp: !!MS.cmp, tr: document.querySelector("#plot-refl").data.map((t) => t.name), part: document.querySelector('.r-part[value="full_top"]').checked }));
+    ok(st.n > 1000 && st.cmp && st.part && st.tr.some((n) => /Measured/.test(n)), "measured R", JSON.stringify(st));
+    await p.click("#ms-fit"); await idle(p, 600);
+    const f = await p.evaluate(() => MS.fit && { s: MS.fit.scale, rms: MS.fit.rms_fit, rms0: MS.cmp.rms });
+    ok(f && Math.abs(f.s - 1.02) < 2e-4 && f.rms < 0.01 && f.rms0 > 0.05, "measured R fit", JSON.stringify(f));
+    await checkArea(p, "reflectance (measured + fit)", "#tab-refl", "refl_measured");
+    const t0 = await p.evaluate(() => S.design.stack[0].children ? S.design.stack[0].children[0].thickness : S.design.stack[0].thickness);
+    await p.click("#ms-apply"); await idle(p, 600);
+    const t1 = await p.evaluate(() => S.design.stack[0].children ? S.design.stack[0].children[0].thickness : S.design.stack[0].thickness);
+    ok(Math.abs(t1 / t0 - f.s) < 1e-6, "measured R apply", `thickness ${t0} -> ${t1}, s ${f.s}`);
+    await p.click("#btn-undo"); await idle(p, 600);
+    const t2 = await p.evaluate(() => S.design.stack[0].children ? S.design.stack[0].children[0].thickness : S.design.stack[0].thickness);
+    ok(Math.abs(t2 - t0) < 1e-9 * t0, "measured R undo", `undo gave ${t2}, expected ${t0}`);
+    await p.click("#ms-clear"); await idle(p);
+
+    await tab(p, "results");
+    await p.click("#ml-run"); await idle(p, 600);
+    const m = await p.evaluate(() => MS.modes && { n: MS.modes.modes.length, main: MS.modes.modes.filter((x) => x.main).length, sp: MS.modes.spacing_nm, rows: document.querySelectorAll(".ml-table tbody tr").length });
+    ok(m && m.n >= 2 && m.main === 1 && m.sp > 10 && m.rows === m.n, "longitudinal modes", JSON.stringify(m));
+    await checkArea(p, "results (mode list)", "#tab-results", "modes");
+    // a design with side modes inside the stopband (380 nm, long cavity): show one side mode's field
+    await loadTemplate(p, "tpl-gan_380_uv"); await tab(p, "results");
+    await p.click("#ml-run"); await idle(p, 600);
+    ok(await p.evaluate(() => MS.modes && MS.modes.n_in_stopband >= 2), "longitudinal modes", "380 nm: expected two or more modes in the stopband");
+    await p.click("tr:not(.ml-main) .ml-field"); await idle(p, 600);
+    const fl = await p.evaluate(() => document.querySelector("#plot-field").data.map((t) => t.name));
+    ok(fl.some((n) => /mode at/.test(n)), "longitudinal modes", "side-mode field not drawn: " + fl.join(", "));
+    await clearToast(p);
   }
 
   // Design Notes: edit and keep

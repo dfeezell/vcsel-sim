@@ -318,8 +318,38 @@ def _sides(structure: Structure):
     return above, below, flat
 
 
-def center_wells(structure: Structure, target=None, iters=10):
+def _threshold(structure: Structure, target):
+    """Threshold material gain of the mode at `target` (same solver as the analysis); inf if it fails."""
+    from .laser import Model, solve_threshold
+    try:
+        with np.errstate(all="ignore"):
+            th = solve_threshold(Model(structure), target)
+        return float(th.gain) if th.converged else float("inf")
+    except (ValueError, FloatingPointError, ZeroDivisionError):
+        return float("inf")
+
+
+def well_block(structure: Structure, lam=None):
+    """Span of the active region (top of the first active layer to the bottom of the last), its mean index and the
+    standing-wave period lambda / 2n there. A block longer than about half a period cannot sit on one peak: the
+    enhancement factor is then nearly independent of position."""
+    lam = float(lam or structure.design_wavelength)
+    flat = structure.flatten()
+    act = [i for i, f in enumerate(flat) if f.layer.is_active]
+    if not act:
+        return None
+    seg = flat[act[0]:act[-1] + 1]
+    span = sum(f.thickness_nm for f in seg)
+    n = sum(f.thickness_nm * _n_ref(f.layer, lam) for f in seg) / span if span > 0 else 1.0
+    period = lam / (2 * n)
+    return {"span_nm": span, "n_mean": n, "period_nm": period, "fraction": span / period, "n_wells": len(act)}
+
+
+def center_wells(structure: Structure, target=None, iters=10, objective="enhancement"):
     """Move the active region onto a standing-wave peak while keeping the cavity resonant at `target`.
+    objective "enhancement" (default) maximizes Gamma_enh; "threshold" minimizes the threshold material gain
+    g_th of the mode instead (the same slide, but each trial position gets a full threshold solve, so the
+    absorption of the layers that move and the change of Gamma are included).
 
     The marked layer(s) above the wells are scaled together (this slides the wells along the standing wave);
     after every step the marked layer(s) below the wells are re-tuned so the cold-cavity resonance stays on
@@ -342,7 +372,11 @@ def center_wells(structure: Structure, target=None, iters=10):
     q = (lam / (4 * nA)) / dA                  # half a period of |E|^2 (lambda / 4n) as a fraction of dA
     lo = max(0.02, 1 - q)                      # search one full period of |E|^2 (lambda / 2n), starting at most
     hi = lo + 2 * q                            # half a period below the design (a layer cannot go below ~0)
-    state = {"tB": 1.0}
+    state = {"tB": 1.0, "L_ref": None}
+    moved = [L for L, _ in baseA + baseB]
+
+    def moved_length():
+        return sum(f.thickness_nm for f in structure.flatten() if any(f.src is L for L in moved))
 
     def enh(sA):
         for L, t0 in baseA:
@@ -354,11 +388,24 @@ def center_wells(structure: Structure, target=None, iters=10):
         if not t["converged"]:
             for L, t0 in baseB:
                 L.thickness = t0
-            return -1.0, t
+            return (-1e300 if objective == "threshold" else -1.0), t
         state["tB"] = t["scale"]
+        if objective == "threshold":
+            # keep the cavity order of the starting point: a position reached only by re-tuning the lower layer
+            # to a resonance half a period away changes the cavity length, which is a different design
+            Lm = moved_length()
+            if state["L_ref"] is None:
+                state["L_ref"] = Lm
+            elif abs(Lm - state["L_ref"]) > lam / (4 * nA):
+                return -1e300, t
+            g = _threshold(structure, target)
+            return (-g if np.isfinite(g) else -1e300), t
         return _enhancement(structure, target), t
 
     e0, _ = enh(1.0)
+    # "before" = the wells where they are now, with the cavity re-tuned to the target (the same reference point
+    # the search starts from), so the two figures compare like with like
+    before = {"enhancement": _enhancement(structure, target), "g_th": _threshold(structure, target)}
     # coarse scan over the period (the enhancement is periodic, so a bracket search alone can stall at an edge),
     # then a golden-section refinement around the best point
     grid = np.linspace(lo, hi, 9)
@@ -382,14 +429,24 @@ def center_wells(structure: Structure, target=None, iters=10):
             fd = enh(d)[0]
     best = 0.5 * (a_ + b_)
     e1, t = enh(best)
-    if e0 > 0 and e1 < e0 + 1e-9:
+    if e0 > -1e300 and (e0 > 0 or objective == "threshold") and e1 < e0 + 1e-9 * abs(e0):
         # the wells were already on the peak (the search cannot beat the starting point): keep the design as it was
         e1, t = enh(1.0)
-    if e1 < 0:
+    if e1 <= -1e300 or (objective != "threshold" and e1 < 0):
         for L, t0 in baseA + baseB:
             L.thickness = t0
         raise ValueError("Could not center the wells with these layers (the lower marked layer cannot restore the "
                          "resonance over the needed range).")
-    return {"enhancement_before": e0, "enhancement_after": e1, "at_limit": bool(lo == 0.02 and best < 0.02 + 0.6 * step), "resonance": t["resonance"], "target": target,
+    # both figures of merit before and after, whichever was optimized
+    after = {"enhancement": _enhancement(structure, target), "g_th": _threshold(structure, target)}
+    blk = well_block(structure, target)
+    note = None
+    if blk and blk["n_wells"] > 1 and blk["fraction"] > 0.5:
+        note = (f"The {blk['n_wells']} wells span {blk['span_nm']:.0f} nm, {blk['fraction']:.2f} of a standing-wave "
+                f"period (λ/2n = {blk['period_nm']:.0f} nm), so they cannot all sit on one peak and Γ_enh hardly "
+                "depends on where the block is. Splitting the wells into groups on neighboring peaks "
+                "(a periodic-gain active region) raises Γ_enh.")
+    return {"objective": objective, "before": before, "after": after, "well_block": blk, "note": note,
+            "enhancement_before": before["enhancement"], "enhancement_after": after["enhancement"], "at_limit": bool(lo == 0.02 and best < 0.02 + 0.6 * step), "resonance": t["resonance"], "target": target,
             "above": [{"name": L.name, "old": t0, "new": L.thickness, "unit": L.thickness_unit} for L, t0 in baseA],
             "below": [{"name": L.name, "old": t0, "new": L.thickness, "unit": L.thickness_unit} for L, t0 in baseB]}
