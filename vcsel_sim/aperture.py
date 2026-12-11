@@ -1,0 +1,458 @@
+"""Phase 2, Stage A: lateral aperture model (effective-index / effective-frequency method + step-index LP modes).
+
+Self-contained and optional: nothing here changes the 1D analysis. It reads Structure.aperture and the
+Layer.aperture entries, builds two 1D stacks (the CORE inside the aperture and the CLADDING outside it), solves
+each with the existing 1D engine, and turns the difference of their resonances into a lateral (transverse)
+waveguide whose modes are the LP modes of a step-index cylinder.
+
+Structure.aperture = {"enabled": bool, "diameter_um": float,
+                      "dispersion": "dispersive" (default) | "hadley",
+                      "clad_well_alpha": float (cm^-1, absorption of the unpumped wells outside the aperture; 0)}
+Layer.aperture     = {"kind": "oxide" | "air_gap" | "tj_etched" | "tj_regrown" | "dielectric" | "custom",
+                      "core": "keep"|"remove"|"replace", "clad": "keep"|"remove"|"replace",
+                      "core_material": {...}, "clad_material": {...},      # used where "replace"
+                      "clad_thickness_nm": float | None}                   # e.g. oxide shrinkage; None = same
+A material spec is {"material", "x", "y"} (database model) or {"index_mode": "fixed", "n_real", "n_imag"}.
+
+Physics (references are cited in the Help tab and the manual):
+* Effective index method for VCSELs: G. R. Hadley, Opt. Lett. 20, 1483 (1995). The field is separated as
+  E = Phi(r, phi) psi(z; r); psi is the 1D standing wave of the local stack. Each region resonates at its own
+  wavelength lambda_i (cold-cavity quasi-normal mode, existing solver).
+* Effective frequency method: H. Wenzel and H.-J. Wuensche, IEEE J. Quantum Electron. 33, 1156 (1997). Linearizing
+  k^2 eps(z, k) about each local resonance gives the lateral equation
+      laplacian_t Phi + k0^2 nu(r) Phi = 0,   nu_i(lambda) = N_i (1 - lambda^2 / lambda_i^2),
+  with N_i = <n n_g>_i the |psi|^2-weighted value of n n_g in region i (d(k^2 eps)/d(k^2) = n n_g). This is the
+  fiber equation with n^2(r) - n_eff^2 -> nu(r). Dispersion option "hadley" uses N = <n^2> (no material dispersion),
+  which reproduces Hadley's Delta n_eff / n_eff = Delta lambda / lambda.
+  Reported: n_eff,core = sqrt(<n^2>_core) (field-weighted index of the core stack) and n_eff,clad from
+  n_eff,core^2 - n_eff,clad^2 = nu_core(lambda_core) - nu_clad(lambda_core).
+  Delta lambda = lambda_core - lambda_clad > 0 (core resonates at the LONGER wavelength) -> index guiding;
+  < 0 -> anti-guiding (no bound modes; the leaky-mode / diffraction loss is Stage B).
+* LP modes of a step-index cylinder in the weak-guidance limit: D. Gloge, Appl. Opt. 10, 2252 (1971);
+  A. W. Snyder and J. D. Love, Optical Waveguide Theory (Chapman & Hall, 1983), ch. 14. With
+  u = k0 a sqrt(nu_core), w = k0 a sqrt(-nu_clad):  u J_{l+1}(u) / J_l(u) = w K_{l+1}(w) / K_l(w).
+  The mode wavelength lambda_lm is solved exactly from that relation with nu_i(lambda) above (it lies between
+  lambda_clad and lambda_core). Lateral confinement Gamma_lat = power inside r < a (closed-form integrals).
+* Per-mode threshold (first-order perturbation of the effective frequency): the mode decays at the
+  N|Phi|^2-weighted mean of the local decay rates, so it lases when
+      Gamma_w Im w_core(g) + (1 - Gamma_w) Im w_clad = 0,   Gamma_w = N_c P_c / (N_c P_c + N_cl P_cl),
+  with gain only in the core wells and the cladding wells unpumped (transparent unless clad_well_alpha is set).
+  Not included yet (Stage B): diffraction / scattering loss at the aperture edge, which raises every threshold.
+"""
+from __future__ import annotations
+
+import copy
+
+import numpy as np
+
+from . import laser, tmm
+from .bessel import jn, kn_scaled
+from .structure import Layer, Group, Structure
+
+KINDS = {
+    #             core      clad       default replacement in the cladding
+    "oxide":      ("keep", "replace", {"material": "AlOx"}),
+    "air_gap":    ("keep", "replace", {"material": "Air"}),
+    "tj_etched":  ("keep", "remove", None),
+    "tj_regrown": ("keep", "replace", {"material": "InP"}),
+    "dielectric": ("remove", "keep", None),
+    "custom":     ("keep", "keep", None),
+}
+KIND_LABELS = {
+    "oxide": "Oxide aperture (cladding: oxidized to AlOx)",
+    "air_gap": "Air-gap aperture (cladding: etched away, air)",
+    "tj_etched": "Buried tunnel junction, regrowth follows the etch step (cladding: layer absent)",
+    "tj_regrown": "Buried tunnel junction, planarized regrowth (cladding: regrowth material)",
+    "dielectric": "Dielectric aperture (layer only outside the opening; layers above follow it)",
+    "custom": "Custom (choose core and cladding separately)",
+}
+
+
+def layer_rule(L: Layer):
+    """The resolved rule of an aperture layer: (core, clad, core_material, clad_material, clad_thickness_nm)."""
+    a = L.aperture or {}
+    kind = a.get("kind", "custom")
+    core0, clad0, rep = KINDS.get(kind, KINDS["custom"])
+    core = a.get("core") or core0
+    clad = a.get("clad") or clad0
+    cm = a.get("core_material")
+    km = a.get("clad_material") or (rep if clad == "replace" else None)
+    if core == "replace" and not cm:
+        raise ValueError(f"Aperture layer '{L.name}': choose the material that replaces it inside the aperture.")
+    if clad == "replace" and not km:
+        raise ValueError(f"Aperture layer '{L.name}': choose the material that replaces it outside the aperture.")
+    tcl = a.get("clad_thickness_nm")
+    return core, clad, cm, km, (None if tcl in (None, "") else float(tcl))
+
+
+def _replaced(L: Layer, spec: dict, thickness_nm: float) -> Layer:
+    R = copy.deepcopy(L)
+    R.aperture = None
+    R.grade = None
+    R.thickness, R.thickness_unit = float(thickness_nm), "nm"
+    if spec.get("index_mode") == "fixed":
+        R.index_mode = "fixed"
+        R.n_real = float(spec.get("n_real", 1.0))
+        R.n_imag = float(spec.get("n_imag", 0.0))
+    else:
+        R.index_mode = "model"
+        R.material = spec.get("material", "Air")
+        R.x = float(spec.get("x", 0.0) or 0.0)
+        R.y = float(spec.get("y", 0.0) or 0.0)
+        R.n_imag = 0.0
+        R.real_index_only = bool(spec.get("real_index_only", False))
+    R.absorption = float(spec.get("absorption", 0.0) or 0.0)
+    R.absorption_mode = "manual"
+    R.doping = 0.0
+    R.marked = False
+    if R.layer_type == "active":
+        R.layer_type = "other"
+    R.name = f"{L.name} -> {spec.get('material', 'fixed n')}"
+    return R
+
+
+def region_structure(s: Structure, region: str) -> Structure:
+    """The 1D stack seen inside ("core") or outside ("clad") the aperture."""
+    if region not in ("core", "clad"):
+        raise ValueError(region)
+    out = s.copy()
+    lam = s.design_wavelength
+
+    def walk(items):
+        new = []
+        for it in items:
+            if isinstance(it, Group):
+                it.children = walk(it.children)
+                new.append(it)
+                continue
+            if not it.aperture:
+                new.append(it)
+                continue
+            core, clad, cm, km, tcl = layer_rule(it)
+            act = core if region == "core" else clad
+            if act == "remove":
+                continue
+            if act == "keep":
+                if region == "clad" and tcl is not None:
+                    K = copy.deepcopy(it)
+                    K.aperture, K.grade = None, None
+                    K.thickness, K.thickness_unit = tcl, "nm"
+                    new.append(K)
+                else:
+                    it.aperture = None
+                    new.append(it)
+                continue
+            t = it.physical_thickness(lam)          # keep the physical thickness, whatever the unit was
+            if region == "clad" and tcl is not None:
+                t = tcl
+            new.append(_replaced(it, cm if region == "core" else km, t))
+        return new
+
+    out.stack = walk(out.stack)
+    return out
+
+
+def aperture_layers(s: Structure):
+    """[(path, Layer)] of every stack item that carries an aperture rule."""
+    res = []
+
+    def walk(items, prefix):
+        for it in items:
+            if isinstance(it, Group):
+                walk(it.children, f"{prefix}{it.name}/" + ("" if it.repeats == 1 else f"(x{it.repeats})/"))
+            elif it.aperture:
+                res.append((prefix + it.name, it))
+    walk(s.stack, "")
+    return res
+
+
+# ---------------------------------------------------------------------------------------- 1D region solves
+def _weights(model: laser.Model, lam):
+    """|E|^2-weighted <n^2>, <n n_g> and <n> over the stack layers at real wavelength lam (cold cavity).
+    Active layers are taken as non-dispersive (n_g = n), as in the 1D analysis."""
+    nn, A, B = laser.solve_field(model, lam, 0.0)
+    L = len(model.d)
+    I = np.array([float(tmm.layer_intensity_integral(A[j], B[j], nn[j], model.d[j - 1], lam))
+                  for j in range(1, L + 1)])
+    nl = nn[1:L + 1].real
+    dl = 1e-3 * lam
+    n_p = np.array([np.real(x[0]) for x in model.indices(lam + dl, 0.0)])[1:L + 1]
+    n_m = np.array([np.real(x[0]) for x in model.indices(lam - dl, 0.0)])[1:L + 1]
+    n_g = np.where(model.active, nl, nl - lam * (n_p - n_m) / (2 * dl))
+    W = I / I.sum()
+    act = model.active
+    Wn2 = nl ** 2 * I
+    gamma_z = float(Wn2[act].sum() / Wn2.sum()) if act.any() else 0.0
+    return {"n2": float(np.sum(W * nl ** 2)), "nng": float(np.sum(W * nl * n_g)), "n": float(np.sum(W * nl)),
+            "ng": float(np.sum(nl * n_g * I) / np.sum(nl * I)), "gamma_z": gamma_z}
+
+
+def _qnm(model: laser.Model, lam_guess, gain=0.0):
+    """Cold-cavity quasi-normal mode nearest lam_guess (complex wavelength, Im > 0 = decaying)."""
+    lam0 = float(np.real(lam_guess))
+    m = laser.cold_cavity_mode(model, lam0, gain=gain)
+    if not (np.isfinite(m.real) and abs(m.real - lam0) < 0.05 * lam0 and m.imag > -1e-9):
+        r = laser.find_resonance(model, center=lam0, span=0.08 * lam0, points=8001, gain=gain)
+        m = laser.cold_cavity_mode(model, r, gain=gain)
+    return laser._mode_at_gain(model, m, gain)
+
+
+def _tau_ps(lamc):
+    """Photon lifetime of a quasi-normal mode: |E|^2 decays as exp(-2 Im(w) t), w = 2 pi c / lambda."""
+    w_im = -2 * np.pi * 2.99792458e5 * (-np.imag(1 / lamc))     # Im omega in 1/ps (c in nm/ps); <0 = decay
+    return float(1 / (-2 * w_im)) if w_im < 0 else float("inf")
+
+
+# ---------------------------------------------------------------------------------------- lateral LP modes
+def _lp_F(l, u, w):
+    """[u J_{l+1}(u) - w (K_{l+1}/K_l)(w) J_l(u)] / u^l: zero on an LP_lm mode. No poles, and dividing by u^l
+    removes the trivial zero at u = 0 for l >= 1 (both terms vanish there like u^l)."""
+    u = np.asarray(u, dtype=float)
+    return (u * jn(l + 1, u) - w * (kn_scaled(l + 1, w) / kn_scaled(l, w)) * jn(l, u)) / u ** l
+
+
+def _uw(lam, a_nm, lc, lcl, Nc, Ncl):
+    k0 = 2 * np.pi / lam
+    nuc = Nc * (1 - lam ** 2 / lc ** 2)
+    nucl = Ncl * (1 - lam ** 2 / lcl ** 2)
+    return k0 * a_nm * np.sqrt(np.maximum(nuc, 0)), k0 * a_nm * np.sqrt(np.maximum(-nucl, 0))
+
+
+def lp_power(l, u, w):
+    """(P_core, P_clad) of LP_lm per unit a^2 and angular factor: closed-form Bessel integrals
+    (Snyder & Love Table 14-?; int_0^1 J_l(us)^2 s ds = [J_l^2 - J_{l-1} J_{l+1}]/2, and the K analogue)."""
+    Jl, Jm, Jp = jn(l, u), jn(l - 1, u), jn(l + 1, u)
+    Pc = 0.5 * (Jl ** 2 - Jm * Jp)
+    Kl, Km, Kp = kn_scaled(l, w), kn_scaled(abs(l - 1), w), kn_scaled(l + 1, w)
+    Pcl = 0.5 * (Jl / Kl) ** 2 * (Km * Kp - Kl ** 2)
+    return float(Pc), float(Pcl)
+
+
+def lp_modes_V(V, lmax=60):
+    """LP modes of a step-index fiber at normalized frequency V (weak guidance): [(l, m, u, w)].
+    Used by the tests (and handy for checking): b = w^2 / V^2."""
+    out = []
+    for l in range(lmax + 1):
+        # for l >= 1 every root has u > j_{l-1,1} >= 2.405; skipping small u avoids round-off sign noise there
+        s0 = 1e-6 if l == 0 else min(2.0 / V, 0.999)
+        s = np.linspace(s0, 1 - 1e-9, 4000 + int(200 * V))
+        u = V * s
+        w = V * np.sqrt(1 - s ** 2)
+        F = _lp_F(l, u, w)
+        roots = []
+        for i in np.where(np.sign(F[:-1]) * np.sign(F[1:]) < 0)[0]:
+            lo, hi = s[i], s[i + 1]
+            flo = F[i]
+            for _ in range(100):
+                mid = 0.5 * (lo + hi)
+                fm = _lp_F(l, V * mid, V * np.sqrt(1 - mid ** 2))
+                if np.sign(fm) == np.sign(flo):
+                    lo, flo = mid, fm
+                else:
+                    hi = mid
+            roots.append(0.5 * (lo + hi))
+        if not roots:
+            break
+        for m, r in enumerate(roots, 1):
+            out.append((l, m, V * r, V * np.sqrt(1 - r ** 2)))
+    return out
+
+
+def _lp_modes_region(a_nm, lc, lcl, Nc, Ncl, max_modes=40):
+    """Exact LP mode wavelengths with nu_i(lambda): [(l, m, lambda, u, w)], sorted by wavelength (longest first)."""
+    modes = []
+    for l in range(0, 200):
+        # lambda = lc - (lc - lcl) s^2 maps s in (0, 1) to u from 0 to ~V
+        s = np.linspace(1e-3, 1 - 1e-9, 600 + int(20 * np.sqrt(max(Nc, 1)) * 2 * np.pi * a_nm / lc))
+        lam = lc - (lc - lcl) * s ** 2
+        u, w = _uw(lam, a_nm, lc, lcl, Nc, Ncl)
+        if l >= 1:                       # roots have u > j_{l-1,1} >= 2.405 (see lp_modes_V)
+            keep = u > 2.0
+            if not keep.any():
+                break
+            s, lam, u, w = s[keep], lam[keep], u[keep], w[keep]
+        ok = (w > 0) & (u > 1e-9)
+        F = np.where(ok, _lp_F(l, np.where(ok, u, 1.0), np.where(ok, w, 1.0)), np.nan)
+        found = []
+        idx = np.where(np.sign(F[:-1]) * np.sign(F[1:]) < 0)[0]
+        if len(modes) >= max_modes and len(idx):
+            # the lowest-order mode of this l is already beyond the max_modes longest-wavelength modes found,
+            # and every higher l starts higher still: stop
+            if lc - (lc - lcl) * s[idx[0]] ** 2 < sorted((t[2] for t in modes), reverse=True)[max_modes - 1]:
+                break
+        idx = idx[:max_modes]
+        if len(idx):
+            # all bracketed roots of this l refined together: vectorized Illinois (modified regula falsi),
+            # superlinear and always bracketed
+            lo, hi, flo, fhi = s[idx].copy(), s[idx + 1].copy(), F[idx].copy(), F[idx + 1].copy()
+            side = np.zeros(len(idx))
+            for _ in range(40):
+                mid = (lo * fhi - hi * flo) / (fhi - flo)
+                mid = np.where(np.isfinite(mid) & (mid > lo) & (mid < hi), mid, 0.5 * (lo + hi))
+                uu, ww = _uw(lc - (lc - lcl) * mid ** 2, a_nm, lc, lcl, Nc, Ncl)
+                fm = _lp_F(l, uu, ww)
+                left = np.sign(fm) == np.sign(flo)         # root lies in [mid, hi]
+                flo_new = np.where(left, fm, flo)
+                fhi_new = np.where(left, np.where(side > 0, 0.5 * fhi, fhi), fm)
+                flo_new = np.where(~left & (side < 0), 0.5 * flo_new, flo_new)
+                side = np.where(left, 1.0, -1.0)
+                lo, hi, flo, fhi = np.where(left, mid, lo), np.where(left, hi, mid), flo_new, fhi_new
+                if np.all(hi - lo < 1e-15):
+                    break
+            mid = 0.5 * (lo + hi)
+            lm = lc - (lc - lcl) * mid ** 2
+            uu, ww = _uw(lm, a_nm, lc, lcl, Nc, Ncl)
+            found = [(float(a), float(b), float(c)) for a, b, c in zip(lm, uu, ww)]
+        if not found:
+            break
+        for m, (lm, uu, ww) in enumerate(found, 1):
+            modes.append((l, m, float(lm), uu, ww))
+    modes.sort(key=lambda t: -t[2])
+    return modes[:max_modes]
+
+
+def radial_profile(l, u, w, a_um, r_max_um, points=241):
+    r = np.linspace(0, r_max_um, points)
+    s = r / a_um
+    f = np.empty_like(r)
+    inn = s <= 1
+    f[inn] = jn(l, u * s[inn])
+    so = s[~inn]
+    if so.size:
+        f[~inn] = jn(l, u) * kn_scaled(l, w * so) / kn_scaled(l, w) * np.exp(-w * (so - 1))
+    I = f ** 2
+    return r, I / I.max()
+
+
+# ---------------------------------------------------------------------------------------- main entry
+def analyze(s: Structure, max_modes=12, with_threshold=True, diameters=None) -> dict:
+    """Full Stage A report. diameters: optional list (µm) for the mode-wavelength-versus-diameter curves
+    (lateral solve only: the two 1D resonances do not depend on the diameter)."""
+    ap = s.aperture or {}
+    D = float(ap.get("diameter_um") or 0)
+    if not D > 0:
+        raise ValueError("Enter the aperture diameter (µm).")
+    marked = aperture_layers(s)
+    if not marked:
+        raise ValueError("No aperture layer: pick at least one layer and its aperture type on the Aperture tab.")
+    disp = ap.get("dispersion", "dispersive")
+    a_nm = D * 1e3 / 2
+    warns = []
+
+    core_s, clad_s = region_structure(s, "core"), region_structure(s, "clad")
+    alpha_w = float(ap.get("clad_well_alpha") or 0.0)
+    if alpha_w:
+        for f in clad_s.flatten():
+            if f.layer.is_active:
+                f.layer.absorption = float(f.layer.absorption or 0.0) + alpha_w
+    mc, mcl = laser.Model(core_s), laser.Model(clad_s)
+    lc0 = _qnm(mc, s.design_wavelength)
+    lcl0 = _qnm(mcl, lc0.real)
+    if not (np.isfinite(lc0.real) and np.isfinite(lcl0.real)):
+        raise ValueError("Could not find the cavity resonance of the core or cladding stack.")
+    lc, lcl = float(lc0.real), float(lcl0.real)
+    wc, wcl = _weights(mc, lc), _weights(mcl, lcl)
+    Nc, Ncl = (wc["nng"], wcl["nng"]) if disp != "hadley" else (wc["n2"], wcl["n2"])
+    dlam = lc - lcl
+    d_n2 = -Ncl * (1 - lc ** 2 / lcl ** 2)            # nu_core(lc) - nu_clad(lc), nu_core(lc) = 0
+    n_core = np.sqrt(wc["n2"])
+    n_clad = float(np.sqrt(n_core ** 2 - d_n2)) if n_core ** 2 - d_n2 > 0 else float("nan")
+    dn = float(n_core - n_clad)
+    k0 = 2 * np.pi / lc
+    V = float(k0 * a_nm * np.sqrt(d_n2)) if d_n2 > 0 else 0.0
+    if abs(dlam) < 1e-6 * lc:
+        guide = "none"
+    else:
+        guide = "guiding" if dlam > 0 else "anti-guiding"
+    hadley_dn = float(np.sqrt(wc["n2"]) * dlam / lc)
+
+    if abs(lcl - s.design_wavelength) > 0.04 * s.design_wavelength:
+        warns.append(f"The cladding resonance ({lcl:.1f} nm) is far from the design wavelength; check that it is "
+                     "the same longitudinal mode (it may have left the stopband).")
+    if guide != "none" and abs(dn) / n_core > 0.05:
+        warns.append(f"|Δn_eff|/n_eff = {abs(dn) / n_core:.3f} is large: the effective-index separation is "
+                     "only qualitative this far from weak guidance (Hadley 1995; Wenzel & Wünsche 1997).")
+    if D < 2.0:
+        warns.append("Apertures below ~2 µm are close to the wavelength in the material: the effective-index "
+                     "method loses accuracy (vectorial and diffraction effects).")
+
+    res = {"diameter_um": D, "dispersion": disp, "lambda_core": lc, "lambda_clad": lcl, "dlambda": dlam,
+           "lambda_core_complex": [lc0.real, lc0.imag], "lambda_clad_complex": [lcl0.real, lcl0.imag],
+           "tau_core_ps": _tau_ps(lc0), "tau_clad_ps": _tau_ps(lcl0),
+           "Q_core": float(lc0.real / (2 * lc0.imag)) if lc0.imag > 0 else float("inf"),
+           "Q_clad": float(lcl0.real / (2 * lcl0.imag)) if lcl0.imag > 0 else float("inf"),
+           "n_core": float(n_core), "n_clad": n_clad, "dn_eff": dn, "dn_rel": float(dn / n_core),
+           "dn_hadley": hadley_dn, "d_n2": float(d_n2), "N_core": Nc, "N_clad": Ncl,
+           "ng_core": wc["ng"], "ng_clad": wcl["ng"], "gamma_z_core": wc["gamma_z"], "V": V, "guiding": guide,
+           "clad_well_alpha": alpha_w,
+           "layers": [{"path": p, "rule": dict(zip(("core", "clad", "core_material", "clad_material",
+                                                    "clad_thickness_nm"), layer_rule(L))),
+                       "kind": (L.aperture or {}).get("kind", "custom")} for p, L in marked],
+           "modes": [], "warnings": warns}
+    if guide == "guiding" and V > 0:
+        res["d_single_mode_um"] = float(2 * 2.404825557695773 / (k0 * np.sqrt(d_n2)) * 1e-3)
+    if guide != "guiding":
+        res["note"] = ("No bound lateral modes: the aperture is anti-guiding (the core resonates at a shorter "
+                       "wavelength than the cladding)." if guide == "anti-guiding" else
+                       "The core and cladding resonate at the same wavelength: no lateral index step.")
+        return res
+
+    # 1D threshold of the core (plane wave, gain in the core wells only)
+    th = None
+    if with_threshold and mc.active.any():
+        try:
+            th = laser.solve_threshold(mc, lam_guess=lc)
+            res["gth_core"] = float(th.gain)
+        except Exception as e:                                    # modes still stand without thresholds
+            warns.append(f"Core threshold not found: {e}")
+    modes = _lp_modes_region(a_nm, lc, lcl, Nc, Ncl, max_modes=max_modes)
+    r_max = max(2.0 * D / 2, D / 2 + 3.0)
+    wim_cl = -float(np.imag(1 / lcl0))                            # proportional to Im(omega_clad) (<0 = decay)
+    for (l, m, lam_m, u, w) in modes:
+        Pc, Pcl = lp_power(l, u, w)
+        gl = Pc / (Pc + Pcl)
+        gw = Nc * Pc / (Nc * Pc + Ncl * Pcl)
+        r, I = radial_profile(l, u, w, D / 2, r_max)
+        mode = {"l": l, "m": m, "name": f"LP{l}{m}", "lambda": lam_m, "u": u, "w": w, "b": w ** 2 / (u ** 2 + w ** 2),
+                "gamma_lat": gl, "degeneracy": 2 if l == 0 else 4, "r_um": r, "I": I}
+        if th is not None:
+            mode["gth"] = _mode_threshold(mc, th, gw, wim_cl)
+        res["modes"].append(mode)
+    if res["modes"]:
+        l01 = res["modes"][0]["lambda"]
+        for md in res["modes"]:
+            md["dlambda_01"] = l01 - md["lambda"]
+    if diameters:
+        names = [m["name"] for m in res["modes"][:8]] or ["LP01"]
+        curves = {n: [] for n in names}
+        for Dk in diameters:
+            got = {f"LP{l}{m}": lm for (l, m, lm, u, w) in _lp_modes_region(float(Dk) * 1e3 / 2, lc, lcl, Nc, Ncl, 16)}
+            for n in names:
+                curves[n].append(got.get(n))
+        res["vs_diameter"] = {"D_um": [float(x) for x in diameters], "lambda": curves}
+    return res
+
+
+def _mode_threshold(mc, th, gw, wim_cl):
+    """Gain g in the core wells at which Gamma_w Im w_core(g) + (1 - Gamma_w) Im w_clad = 0 (secant)."""
+    if gw >= 1 - 1e-15:
+        return float(th.gain)
+
+    def f(g, start):
+        m = laser._mode_at_gain(mc, start, g)
+        return gw * (-np.imag(1 / m)) + (1 - gw) * wim_cl, m
+
+    g0 = float(th.gain)
+    f0, m0 = f(g0, complex(th.wavelength, 0))
+    g1 = g0 * 1.05 + 10.0
+    f1, m1 = f(g1, m0)
+    for _ in range(40):
+        if f1 == f0:
+            break
+        g2 = g1 - f1 * (g1 - g0) / (f1 - f0)
+        g0, f0 = g1, f1
+        g1 = g2
+        f1, m1 = f(g1, m1)
+        if abs(g1 - g0) < 1e-10 * max(abs(g1), 1.0):
+            break
+    return float(g1)

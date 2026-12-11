@@ -161,7 +161,7 @@ async function tab(p, name) { await p.click(`[data-tab="${name}"]`); await idle(
   let tpls = await p.evaluate(() => [...document.querySelectorAll('[data-act^="tpl-"]')].map((e) => ({ act: e.dataset.act, name: e.textContent.trim() })));
   ok(tpls.length >= 10, "templates", `only ${tpls.length} templates in the menu`);
   if (QUICK) tpls = tpls.filter((t) => /gaas_980|gan_418/.test(t.act));
-  const TABS = ["field", "refl", "dbr", "sweep", "results", "active", "layers", "materials", "notes", "about"].filter((t) => !ONLY || ONLY.includes(t));
+  const TABS = ["field", "refl", "dbr", "sweep", "results", "active", "aperture", "layers", "materials", "notes", "about"].filter((t) => !ONLY || ONLY.includes(t));
 
   /* 1. every template, every tab */
   console.log(`1. ${tpls.length} templates × ${TABS.length} tabs`);
@@ -329,6 +329,44 @@ async function tab(p, name) { await p.click(`[data-tab="${name}"]`); await idle(
     ok(Math.abs((await p.evaluate(() => S.analysis.results.threshold_gain)) - g0) < 1e-9 * g0, "roughness", "turning roughness off did not restore g_th");
   }
 
+  // Aperture (Phase 2 Stage A): 850 nm template, both oxide layers as an oxide aperture, every aperture type,
+  // both lateral-index options; the 1D results must not change
+  {
+    await loadTemplate(p, "tpl-gaas_850_hs");
+    const g850 = await p.evaluate(() => S.analysis.results.threshold_gain);
+    await tab(p, "aperture");
+    await checkArea(p, "aperture (off)", "#tab-aperture", "ap_off");
+    for (let k = 0; k < 2; k++) {
+      const id = await p.evaluate(() => apLeaves().find((x) => /oxide aperture/.test(x.L.name) && !x.L.aperture).L._id);
+      await p.selectOption("#ap-add", String(id)); await idle(p, 400);
+    }
+    let r = await p.evaluate(() => AP.res), apErr = await p.evaluate(() => AP.err);
+    if (ok(r && r.guiding === "guiding" && r.modes.length >= 1, "aperture", `oxide: ${JSON.stringify({ g: r && r.guiding, n: r && r.modes.length, e: apErr })}`)) {
+      ok(r.modes[0].name === "LP01" && r.dlambda > 0 && r.V > 0 && r.vs_diameter, "aperture", "oxide: missing LP01 / V / curves");
+    }
+    await checkArea(p, "aperture (oxide)", "#tab-aperture", "ap_oxide");
+    for (const kind of ["air_gap", "tj_etched", "tj_regrown", "dielectric", "custom", "oxide"]) {
+      await p.evaluate((k) => { const sel = document.querySelector('#ap-layers select[data-k="kind"]'); sel.value = k; sel.dispatchEvent(new Event("change")); }, kind);
+      await idle(p, 400);
+      const e = await errToast(p); ok(!e, `aperture (${kind})`, e); if (e) await clearToast(p);
+      await checkArea(p, `aperture (${kind})`, "#tab-aperture", `ap_${kind}`);
+    }
+    await p.selectOption("#ap-disp", "hadley"); await idle(p, 400);
+    r = await p.evaluate(() => AP.res);
+    ok(r && r.dispersion === "hadley" && Math.abs(r.dn_eff - r.dn_hadley) < 0.02 * Math.abs(r.dn_hadley), "aperture", "Hadley option: Δn_eff differs from n̄Δλ/λ");
+    await p.selectOption("#ap-disp", "dispersive"); await idle(p, 300);
+    await p.selectOption("#ap-mode", "1").catch(() => {}); await idle(p, 300);
+    await checkArea(p, "aperture (LP11 map)", "#tab-aperture", "ap_lp11");
+    const [dl] = await Promise.all([p.waitForEvent("download", { timeout: 15000 }).catch(() => null), p.click("#ap-csv")]);
+    ok(dl, "aperture", "CSV export did not download");
+    ok(Math.abs((await p.evaluate(() => S.analysis.results.threshold_gain)) - g850) < 1e-9 * g850, "aperture", "the aperture model changed the 1D g_th");
+    // saved with the design and restored
+    const saved = await p.evaluate(() => designJSON());
+    ok(/"aperture":\{"kind":"oxide"/.test(saved) && /"diameter_um":5/.test(saved), "aperture", "aperture settings not in the saved design");
+    await p.uncheck("#ap-on"); await idle(p, 300);
+    await checkArea(p, "aperture (off again)", "#tab-aperture", "ap_off2");
+  }
+
   // Measured reflectance: load a "measurement" made from the design with every thickness × 1.02 (in %, µm),
   // fit the scale, apply it (undoable); then the longitudinal mode list on the Results tab
   {
@@ -405,6 +443,12 @@ async function tab(p, name) { await p.click(`[data-tab="${name}"]`); await idle(
     await p.setViewportSize({ width: 1333, height: 740 });
     await loadTemplate(p, act);
     await tab(p, "active"); await p.check("#ar-on"); await p.fill("#ar-d", "10"); await p.press("#ar-d", "Enter"); await idle(p, 300);
+    // aperture on: the thinnest top-level passive layer as an etched buried TJ (any template has one)
+    await p.evaluate(() => {
+      const L = S.design.stack.filter((it) => it.kind !== "group" && it.layer_type !== "active").sort((a, b) => (a.thickness_unit === "nm" ? a.thickness : 1e9) - (b.thickness_unit === "nm" ? b.thickness : 1e9))[0];
+      L.aperture = { kind: "tj_etched" }; S.design.aperture = { enabled: true, diameter_um: 6 }; apFromDesign(); changed();
+    });
+    await idle(p, 300);
     for (const tb of TABS) {
       await tab(p, tb);
       for (const [z, w, h] of zooms) {

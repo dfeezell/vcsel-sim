@@ -4,7 +4,7 @@
  */
 "use strict";
 
-const PY_FILES = ["__init__.py", "_tables.py", "materials.py", "structure.py", "tmm.py", "laser.py", "cavity.py", "fca.py", "gain.py", "retarget.py", "measured.py",
+const PY_FILES = ["__init__.py", "_tables.py", "materials.py", "structure.py", "tmm.py", "laser.py", "cavity.py", "fca.py", "gain.py", "retarget.py", "measured.py", "bessel.py", "aperture.py",
   "vrt.py", "vrt_write.py", "export.py", "templates.py", "api.py"];
 
 const LAYER_TYPES = [["undoped", "undoped"], ["n-type", "n-type"], ["p-type", "p-type"], ["active", "active (gain)"],
@@ -134,8 +134,8 @@ async function boot() {
     S.api = S.py.pyimport("vcsel_sim.api");
     S.materials = call("material_catalog").materials;
     S.materials.forEach((m) => (S.matByKey[m.key] = m));
-    initMaterialsTab(); initDbrTab(); initDbrExtras(); initStackViews(); initSweepTab(); if (typeof initActiveTab === "function") initActiveTab(); if (typeof initMeasured === "function") initMeasured();
-    ["#plot-field", "#plot-refl", "#plot-sweep", "#plot-mat", "#plot-dbr", "#plot-dbr-pairs", "#plot-ar-gain", "#plot-ar-li", "#plot-ar-spec"].forEach((sel) => addPlotBar($(sel)));
+    initMaterialsTab(); initDbrTab(); initDbrExtras(); initStackViews(); initSweepTab(); if (typeof initActiveTab === "function") initActiveTab(); if (typeof initMeasured === "function") initMeasured(); if (typeof initApertureTab === "function") initApertureTab();
+    ["#plot-field", "#plot-refl", "#plot-sweep", "#plot-mat", "#plot-dbr", "#plot-dbr-pairs", "#plot-ar-gain", "#plot-ar-li", "#plot-ar-spec", "#plot-ap-radial", "#plot-ap-map", "#plot-ap-vsd"].forEach((sel) => addPlotBar($(sel)));
     let start = "gaas_980";
     try { const saved = localStorage.getItem("vcsel-design"); if (saved) { setDesign(JSON.parse(saved), false); start = null; } } catch (e) { /* ignore */ }
     if (start) loadTemplate(start);
@@ -186,6 +186,7 @@ function setDesign(d, rerun = true) {
   }
   S.sel = d.stack.length ? ["stack", 0] : ["top"];
   if (typeof arFromDesign === "function" && typeof AR !== "undefined" && AR.cat) arFromDesign();
+  if (typeof apFromDesign === "function") apFromDesign();
   rgFromDesign();
   $("#design-lambda").value = d.design_wavelength;
   if (d.temperature == null) d.temperature = 23;
@@ -277,6 +278,7 @@ document.addEventListener("keydown", (e) => {
 });
 function changed(rerun = true) {
   S.dirty = true; S.refl = null; snapshot();          // spectra of the old design must not be exported or shown
+  if (typeof AP !== "undefined") AP.res = null;       // aperture results belong to the old design too
   if (typeof msDesignChanged === "function") msDesignChanged();
   try { S.nodeInfo = call("node_info", designJSON()); } catch (e) { S.nodeInfo = null; toast(e.message, true); }
   renderStack();
@@ -293,6 +295,7 @@ function hasActive(items = S.design.stack) {
 function runAll() {
   const tab = $(".tabs button.active").dataset.tab;
   runAnalysis(false);
+  if (tab === "aperture" && typeof apRun === "function") apRun();
   if (tab === "refl" && !S.refl) withBusy(() => runRefl(), "Computing spectra…");
   if (tab === "dbr" && !S.dbr) withBusy(() => runDbr(), "Designing the DBR…");
   if (tab === "layers") renderLayerTable();
@@ -457,7 +460,7 @@ function renderStack() {
         const ni = info[k++] || {};
         rows.push(`<div class="row ${selKey === key ? "sel" : ""}" data-path="${key}" ${pad}>
           <div class="nm"><span class="caret"></span><span class="sw" style="background:${layerFill(it)}"></span><span class="t">${subHTML(it.name)}</span>
-          ${it.layer_type === "active" ? '<span class="badge active">active</span>' : ""}${it.marked ? '<span class="badge mark" title="marked for cavity tuning">λ</span>' : ""}</div>
+          ${it.layer_type === "active" ? '<span class="badge active">active</span>' : ""}${it.marked ? '<span class="badge mark" title="marked for cavity tuning">λ</span>' : ""}${it.aperture ? `<span class="badge ap" title="aperture layer (${esc((window.AP_KIND_SHORT || {})[it.aperture.kind] || it.aperture.kind || "custom")}): differs inside and outside the aperture, see the Aperture tab">ap</span>` : ""}</div>
           <div class="mat">${subHTML(matText(it))}</div><div class="num">${fmt(ni.d, 4)}</div><div class="num">${fmt(ni.n, 4)}</div></div>`);
       }
     });
@@ -957,7 +960,7 @@ if (window.ResizeObserver) {
       }, 250);
     }
   }));
-  ["#plot-field", "#plot-refl", "#plot-sweep", "#plot-mat", "#plot-dbr", "#plot-dbr-pairs", "#plot-ar-gain", "#plot-ar-li", "#plot-ar-spec"].forEach((sel) => { const el = $(sel); if (el) ro.observe(el); });
+  ["#plot-field", "#plot-refl", "#plot-sweep", "#plot-mat", "#plot-dbr", "#plot-dbr-pairs", "#plot-ar-gain", "#plot-ar-li", "#plot-ar-spec", "#plot-ap-radial", "#plot-ap-map", "#plot-ap-vsd"].forEach((sel) => { const el = $(sel); if (el) ro.observe(el); });
 }
 function kpi(k, v, u = "") { return `<div class="kpi"><div class="k">${k}</div><div class="v">${v}<span class="u">${u}</span></div></div>`; }
 function renderKpis() {
@@ -1639,6 +1642,7 @@ $$("#tabs button").forEach((b) => b.addEventListener("click", () => {
   if (tab === "dbr" && !S.dbr) withBusy(() => runDbr(), "Designing the DBR…");
   if (tab === "layers") renderLayerTable();
   if (tab === "sweep") swRefresh();
+  if (tab === "aperture" && typeof apRun === "function" && !AP.res) withBusy(() => apRun(), "Solving the aperture…");
   if (tab === "about") $("#about").innerHTML = window.ABOUT_HTML || "";
   window.dispatchEvent(new Event("resize"));
 }));
