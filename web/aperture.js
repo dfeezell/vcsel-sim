@@ -7,7 +7,7 @@ const AP = { res: null, err: null };
 const apEl = (id) => document.getElementById(id);
 
 const AP_KINDS = [
-  ["oxide", "Oxide", "Outside the aperture the layer is oxidized to AlOx (same thickness unless you enter the shrunk one)."],
+  ["oxide", "Oxide", "Outside the aperture the layer is oxidized: AlOx by default, or another material or a custom index (n, k) for other oxides, e.g. in InP or GaN. Same thickness unless you enter the shrunk one."],
   ["air_gap", "Air gap", "Outside the aperture the layer is etched away and replaced by air (lateral undercut)."],
   ["tj_etched", "Buried TJ, etched step", "Buried tunnel junction whose regrowth follows the etch step: outside the aperture the layer is absent and everything above sits lower."],
   ["tj_regrown", "Buried TJ, planarized", "Buried tunnel junction with planarizing regrowth: outside the aperture the layer is replaced by the regrowth material (InP by default)."],
@@ -81,8 +81,8 @@ function apMatSelect(spec, key) {
   const fixed = spec && spec.index_mode === "fixed";
   const cur = fixed ? "__fixed" : (spec && spec.material) || "";
   const m = !fixed && S.matByKey[cur];
-  return `<select data-k="${key}.material"><option value="__fixed" ${fixed ? "selected" : ""}>fixed n</option>${matOptions(cur)}</select>`
-    + (fixed ? ` n <input type="number" step="any" data-k="${key}.n_real" value="${spec.n_real ?? ""}">`
+  return `<select data-k="${key}.material"><option value="__fixed" ${fixed ? "selected" : ""}>custom index (n, k)</option>${matOptions(cur)}</select>`
+    + (fixed ? ` n <input type="number" step="any" data-k="${key}.n_real" value="${spec.n_real ?? ""}" title="Real part of the refractive index"> k <input type="number" step="any" min="0" data-k="${key}.n_imag" value="${spec.n_imag ?? 0}" title="Extinction coefficient (k > 0 means loss)">`
       : (m && m.x_label ? ` ${esc(m.x_label)} <input type="number" step="any" data-k="${key}.x" value="${spec.x ?? 0}">` : "")
       + (m && m.y_label ? ` ${esc(m.y_label)} <input type="number" step="any" data-k="${key}.y" value="${spec.y ?? 0}">` : ""));
 }
@@ -103,9 +103,10 @@ function apLayersUI() {
     const coreCell = k === "custom" ? actSel("core", core) + (core === "replace" ? " " + apMatSelect(a.core_material || { material: "Air" }, "core_material") : "")
       : core === "remove" ? "absent" : "as entered";
     const cladSpec = a.clad_material || (rep ? { material: rep } : { material: "Air" });
-    const fixedClad = { oxide: "oxidized to AlO<sub>x</sub> (Knopp 1998)", air_gap: "air" }[k];
+    const fixedClad = { air_gap: "air" }[k];
     const cladCell = k === "custom" ? actSel("clad", clad) + (clad === "replace" ? " " + apMatSelect(cladSpec, "clad_material") : "")
       : fixedClad ? fixedClad
+      : k === "oxide" ? `<span title="The oxidized layer outside the aperture. Default AlOx (Knopp et al. 1998). Choose another material, or a custom index (n, k) for a measured oxide, e.g. in InP or GaN devices.">oxide: ${apMatSelect(cladSpec, "clad_material")}</span>`
       : k === "tj_regrown" ? "regrowth material: " + apMatSelect(cladSpec, "clad_material")
       : clad === "remove" ? "absent" : "as entered";
     const thk = clad === "remove" || k === "air_gap" ? "—" : `<input type="number" step="any" min="0" data-k="clad_thickness_nm" value="${a.clad_thickness_nm ?? ""}" placeholder="same"> nm`;

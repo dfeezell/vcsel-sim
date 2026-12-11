@@ -351,6 +351,15 @@ async function tab(p, name) { await p.click(`[data-tab="${name}"]`); await idle(
       const e = await errToast(p); ok(!e, `aperture (${kind})`, e); if (e) await clearToast(p);
       await checkArea(p, `aperture (${kind})`, "#tab-aperture", `ap_${kind}`);
     }
+    // oxide with a custom cladding index (n, k): n = 1.6 must give a slightly smaller step than AlOx (n ~ 1.56)
+    const dlAlOx = await p.evaluate(() => AP.res && AP.res.dlambda);
+    const setK = async (k, v) => { await p.evaluate(([k, v]) => { const el = document.querySelector(`#ap-layers [data-k="${k}"]`); el.value = v; el.dispatchEvent(new Event("change")); }, [k, v]); await idle(p, 400); };
+    await setK("clad_material.material", "__fixed");
+    await setK("clad_material.n_real", "1.6");
+    r = await p.evaluate(() => AP.res);
+    ok(r && r.dlambda > 0 && r.dlambda < dlAlOx && !(await errToast(p)), "aperture", `oxide custom index: Δλ ${r && r.dlambda} vs AlOx ${dlAlOx}`);
+    await checkArea(p, "aperture (oxide custom n, k)", "#tab-aperture", "ap_oxide_nk");
+    await setK("clad_material.material", "AlOx");
     await p.selectOption("#ap-disp", "hadley"); await idle(p, 400);
     r = await p.evaluate(() => AP.res);
     ok(r && r.dispersion === "hadley" && Math.abs(r.dn_eff - r.dn_hadley) < 0.02 * Math.abs(r.dn_hadley), "aperture", "Hadley option: Δn_eff differs from n̄Δλ/λ");
