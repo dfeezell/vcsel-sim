@@ -1,0 +1,263 @@
+/* Aperture tab (Phase 2, Stage A): lateral aperture model.
+ * Self-contained: it reads and writes only S.design.aperture and the `aperture` entry of individual layers, and
+ * calls the engine's aperture_analysis (vcsel_sim/aperture.py). With the model off, nothing here changes any
+ * other result. Loaded after app.js and uses its globals. */
+
+const AP = { res: null, err: null };
+const apEl = (id) => document.getElementById(id);
+
+const AP_KINDS = [
+  ["oxide", "Oxide", "Outside the aperture the layer is oxidized to AlOx (same thickness unless you enter the shrunk one)."],
+  ["air_gap", "Air gap", "Outside the aperture the layer is etched away and replaced by air (lateral undercut)."],
+  ["tj_etched", "Buried TJ, etched step", "Buried tunnel junction whose regrowth follows the etch step: outside the aperture the layer is absent and everything above sits lower."],
+  ["tj_regrown", "Buried TJ, planarized", "Buried tunnel junction with planarizing regrowth: outside the aperture the layer is replaced by the regrowth material (InP by default)."],
+  ["dielectric", "Dielectric aperture", "The layer (e.g. SiO2) exists only outside the opening; inside, it is absent and the layers above follow it down."],
+  ["custom", "Custom", "Choose inside and outside separately: as entered, absent, or replaced by another material."],
+];
+window.AP_KIND_SHORT = { oxide: "oxide", air_gap: "air gap", tj_etched: "buried TJ, etched", tj_regrown: "buried TJ, regrown", dielectric: "dielectric aperture", custom: "custom" };
+// what each kind does (mirrors aperture.KINDS in the engine)
+const AP_RULE = { oxide: ["keep", "replace", "AlOx"], air_gap: ["keep", "replace", "Air"], tj_etched: ["keep", "remove", null],
+  tj_regrown: ["keep", "replace", "InP"], dielectric: ["remove", "keep", null], custom: ["keep", "keep", null] };
+const AP_ACT = [["keep", "as entered"], ["remove", "absent"], ["replace", "replaced by"]];
+const AP_COLORS = ["#d9480f", "#1c7ed6", "#37b24d", "#7048e8", "#f59f00", "#0ca678", "#e64980", "#495057", "#74b816", "#1098ad", "#ae3ec9", "#f76707"];
+
+function initApertureTab() {
+  ["ap-on", "ap-d", "ap-disp", "ap-wa"].forEach((id) => apEl(id).addEventListener("change", () => { apToDesign(); changed(); }));
+  apEl("ap-add").addEventListener("change", apAddLayer);
+  apEl("ap-mode").addEventListener("change", () => apMap(AP.res));
+  apEl("ap-csv").addEventListener("click", apCSV);
+  apFromDesign();
+}
+
+function apToDesign() {
+  if (!S.design) return;
+  const d = apEl("ap-d").value.trim(), wa = apEl("ap-wa").value.trim();
+  const a = { enabled: apEl("ap-on").checked, diameter_um: d === "" ? null : Number(d), dispersion: apEl("ap-disp").value };
+  if (wa !== "" && Number(wa) !== 0) a.clad_well_alpha = Number(wa);
+  S.design.aperture = a;
+}
+
+function apFromDesign() {
+  const a = (S.design && S.design.aperture) || {};
+  apEl("ap-on").checked = !!a.enabled;
+  apEl("ap-d").value = a.diameter_um ?? "";
+  apEl("ap-disp").value = a.dispersion === "hadley" ? "hadley" : "dispersive";
+  apEl("ap-wa").value = a.clad_well_alpha ?? 0;
+  AP.res = null;
+  apLayersUI();
+  apRender();
+}
+
+// every leaf layer of the stack with a readable path; groups that repeat are named with their count
+function apLeaves(items = S.design.stack, prefix = "", out = []) {
+  for (const it of items) {
+    if (it.kind === "group") apLeaves(it.children, `${prefix}${it.name}${+it.repeats !== 1 ? ` (×${it.repeats})` : ""} / `, out);
+    else out.push({ L: it, path: prefix + it.name });
+  }
+  return out;
+}
+
+function apGuessKind(L) {
+  const nm = (L.name || "").toLowerCase();
+  if (/\btj\b|tunnel/.test(nm)) return "tj_etched";
+  if (["SiO2", "Si3N4", "Al2O3", "Al2O3_film", "HfO2", "Ta2O5", "TiO2", "Nb2O5"].includes(L.material) || L.layer_type === "dielectric") return "dielectric";
+  if (/^AlGaAs/.test(L.material) && +L.x >= 0.9) return "oxide";
+  if (/ox/.test(nm)) return "oxide";
+  return "custom";
+}
+
+function apAddLayer() {
+  const id = +apEl("ap-add").value; apEl("ap-add").value = "";
+  const hit = apLeaves().find((x) => x.L._id === id);
+  if (!hit) return;
+  hit.L.aperture = { kind: apGuessKind(hit.L) };
+  if (!S.design.aperture || !S.design.aperture.diameter_um) {
+    apEl("ap-on").checked = true; if (!apEl("ap-d").value) apEl("ap-d").value = 5; apToDesign();
+  }
+  changed(); apLayersUI();
+}
+
+function apMatSelect(spec, key) {
+  const fixed = spec && spec.index_mode === "fixed";
+  const cur = fixed ? "__fixed" : (spec && spec.material) || "";
+  const m = !fixed && S.matByKey[cur];
+  return `<select data-k="${key}.material"><option value="__fixed" ${fixed ? "selected" : ""}>fixed n</option>${matOptions(cur)}</select>`
+    + (fixed ? ` n <input type="number" step="any" data-k="${key}.n_real" value="${spec.n_real ?? ""}">`
+      : (m && m.x_label ? ` ${esc(m.x_label)} <input type="number" step="any" data-k="${key}.x" value="${spec.x ?? 0}">` : "")
+      + (m && m.y_label ? ` ${esc(m.y_label)} <input type="number" step="any" data-k="${key}.y" value="${spec.y ?? 0}">` : ""));
+}
+
+// rows of the aperture-layer table: kind, what the cladding (and, for custom, the core) holds, cladding thickness
+function apLayersUI() {
+  if (!S.design) return;
+  const leaves = apLeaves();
+  const marked = leaves.filter((x) => x.L.aperture);
+  apEl("ap-add").innerHTML = `<option value="">choose a layer…</option>` + leaves.filter((x) => !x.L.aperture)
+    .map((x) => `<option value="${x.L._id}">${esc(uniLabel(x.path))}</option>`).join("");
+  if (!marked.length) { apEl("ap-layers").innerHTML = `<p class="note" style="margin:4px 12px">No aperture layer yet. Pick the layer that forms the aperture (for example the Al<sub>0.98</sub>Ga<sub>0.02</sub>As oxidation layer, the tunnel-junction layers, or the SiO<sub>2</sub> aperture layer) in <b>Add</b>.</p>`; return; }
+  let h = `<table class="ap-layers"><thead><tr><th>Layer</th><th>Aperture type</th><th>Inside (core)</th><th>Outside (cladding)</th><th title="Thickness of this layer outside the aperture, if it differs (e.g. oxide shrinkage: about 7% for Al0.98Ga0.02As and 12–13% for AlAs, Choquette et al. 1997). Blank = same as entered.">Outside thickness</th><th></th></tr></thead><tbody>`;
+  for (const { L, path } of marked) {
+    const a = L.aperture, k = a.kind || "custom", [c0, k0, rep] = AP_RULE[k] || AP_RULE.custom;
+    const core = a.core || c0, clad = a.clad || k0;
+    const actSel = (which, cur) => `<select data-k="${which}">${AP_ACT.map(([v, t]) => `<option value="${v}" ${v === cur ? "selected" : ""}>${t}</option>`).join("")}</select>`;
+    const coreCell = k === "custom" ? actSel("core", core) + (core === "replace" ? " " + apMatSelect(a.core_material || { material: "Air" }, "core_material") : "")
+      : core === "remove" ? "absent" : "as entered";
+    const cladSpec = a.clad_material || (rep ? { material: rep } : { material: "Air" });
+    const cladCell = (k === "custom" ? actSel("clad", clad) + " " : (clad === "remove" ? "absent" : clad === "keep" ? "as entered" : "replaced by "))
+      + (clad === "replace" ? apMatSelect(cladSpec, "clad_material") : "");
+    const thk = clad === "remove" ? "—" : `<input type="number" step="any" min="0" data-k="clad_thickness_nm" value="${a.clad_thickness_nm ?? ""}" placeholder="same"> nm`;
+    h += `<tr data-id="${L._id}"><td class="ap-path">${subHTML(path)}</td><td><select data-k="kind" title="${esc((AP_KINDS.find((x) => x[0] === k) || AP_KINDS[5])[2])}">${AP_KINDS.map(([v, t, tip]) => `<option value="${v}" title="${esc(tip)}" ${v === k ? "selected" : ""}>${esc(t)}</option>`).join("")}</select></td>`
+      + `<td>${coreCell}</td><td>${cladCell}</td><td>${thk}</td><td><button class="btn sm" data-act="rm" title="Remove this layer from the aperture">✕</button></td></tr>`;
+  }
+  apEl("ap-layers").innerHTML = h + "</tbody></table>";
+  apEl("ap-layers").querySelectorAll("tr[data-id]").forEach((tr) => {
+    const L = marked.find((x) => String(x.L._id) === tr.dataset.id).L;
+    tr.querySelector("[data-act=rm]").addEventListener("click", () => { delete L.aperture; changed(); apLayersUI(); });
+    tr.querySelectorAll("[data-k]").forEach((el) => el.addEventListener("change", () => { apEdit(L, el.dataset.k, el.value); changed(); apLayersUI(); }));
+  });
+}
+
+function apEdit(L, key, val) {
+  const a = L.aperture;
+  if (key === "kind") { L.aperture = { kind: val }; if (a.clad_thickness_nm != null) L.aperture.clad_thickness_nm = a.clad_thickness_nm; return; }
+  if (key === "core" || key === "clad") { a[key] = val; return; }
+  if (key === "clad_thickness_nm") { if (val === "") delete a.clad_thickness_nm; else a.clad_thickness_nm = Math.max(0, Number(val)); return; }
+  const [obj, f] = key.split(".");
+  const rep = (AP_RULE[a.kind] || [])[2];
+  const spec = a[obj] || (obj === "clad_material" && rep ? { material: rep } : { material: "Air" });
+  if (f === "material") a[obj] = val === "__fixed" ? { index_mode: "fixed", n_real: 1.6 } : { material: val, x: 0, y: 0 };
+  else a[obj] = Object.assign({}, spec, { [f]: Number(val) });
+}
+
+function apRun() {
+  const a = S.design && S.design.aperture;
+  AP.res = null; AP.err = null;
+  if (a && a.enabled && apLeaves().some((x) => x.L.aperture) && a.diameter_um > 0) {
+    const D = +a.diameter_um, top = Math.max(2 * D, 10), Ds = [];
+    for (let k = 0; k < 24; k++) Ds.push(+(0.8 + (top - 0.8) * k / 23).toFixed(3));
+    try { AP.res = call("aperture_analysis", designJSON(), JSON.stringify({ diameters: Ds })); }
+    catch (e) { AP.err = e.message; }
+    if (AP.res && AP.res.warnings && AP.res.warnings.length) toast(AP.res.warnings.join(" "), true, 9000);
+  }
+  apRender();
+}
+
+function apRender() {
+  const out = apEl("ap-out"); if (!out || !S.design) return;
+  const a = S.design.aperture || {};
+  const plots = ["plot-ap-radial", "plot-ap-map", "plot-ap-vsd"];
+  const hidePlots = () => { plots.forEach((id) => { const el = apEl(id); el.parentElement.style.display = "none"; Plotly.purge(el); }); apEl("ap-legend").innerHTML = ""; };
+  if (!a.enabled) { out.innerHTML = `<p class="note">Off. Tick <b>Use the aperture model</b>, enter the diameter and add the aperture layer(s). The design is then solved inside the aperture (core) and outside it (cladding); the difference of the two resonances is the lateral index step (Hadley 1995), and the lateral modes are those of a step-index cylinder. Nothing on this tab changes any other result.</p>`; hidePlots(); return; }
+  if (AP.err) { out.innerHTML = `<p class="note" style="color:#c92a2a">${richText(AP.err)}</p>`; hidePlots(); return; }
+  const r = AP.res;
+  if (!r) { out.innerHTML = `<p class="note">${apLeaves().some((x) => x.L.aperture) ? (a.diameter_um > 0 ? "Computing…" : "Enter the aperture diameter.") : "Add the aperture layer(s) above."}</p>`; hidePlots(); return; }
+  const flag = r.guiding === "guiding" ? `Index guiding: Δn<sub>eff</sub> = +${fmt(r.dn_eff, 3)}` : r.guiding === "anti-guiding" ? `Anti-guiding: Δn<sub>eff</sub> = ${fmt(r.dn_eff, 3)}` : "No lateral index step";
+  const row = (lab, c, cl, u, def) => `<tr><td>${lab}</td><td class="n">${c}</td><td class="n">${cl}</td><td>${u || ""}</td><td class="def">${def || ""}</td></tr>`;
+  const f = (v, d = 6) => (v == null || !Number.isFinite(v) ? "—" : fmt(v, d));
+  let h = `<div class="ap-flag ${r.guiding}">${flag}</div>`;
+  h += `<table class="t res-table"><colgroup><col style="width:27%"><col style="width:13%"><col style="width:13%"><col style="width:7%"><col></colgroup><thead><tr><th>Quantity</th><th class="r">Core (inside)</th><th class="r">Cladding (outside)</th><th>Unit</th><th>Definition</th></tr></thead><tbody>`;
+  h += row("Cold-cavity resonance λ", f(r.lambda_core, 7), f(r.lambda_clad, 7), "nm", "real part of the quasi-normal mode of each 1D stack (wells unpumped)");
+  h += row("Field-weighted index √⟨n²⟩", f(r.n_core, 5), "", "", "|E|²-weighted over the core stack; reference for n<sub>eff</sub>");
+  h += row("Field-weighted group index", f(r.ng_core, 5), f(r.ng_clad, 5), "", "⟨n n<sub>g</sub>⟩/⟨n⟩ (wells: n<sub>g</sub> = n)");
+  h += row("Photon lifetime τ<sub>p</sub> (cold)", f(r.tau_core_ps, 4), f(r.tau_clad_ps, 4), "ps", "from Im λ of each stack's mode, no gain");
+  h += row("Quality factor Q", f(r.Q_core, 5), f(r.Q_clad, 5), "", "Re λ / (2 Im λ)");
+  h += `<tr class="sec"><td colspan="5">Lateral waveguide</td></tr>`;
+  const one = (lab, v, u, def) => `<tr><td>${lab}</td><td class="n" colspan="2">${v}</td><td>${u || ""}</td><td class="def">${def || ""}</td></tr>`;
+  h += one("Resonance shift Δλ = λ<sub>core</sub> − λ<sub>clad</sub>", f(r.dlambda, 5), "nm", "&gt; 0: the core resonates at the longer wavelength → index guiding; &lt; 0 → anti-guiding");
+  h += one("Effective index n<sub>eff,core</sub> / n<sub>eff,clad</sub>", `${f(r.n_core, 6)} / ${f(r.n_clad, 6)}`, "", r.dispersion === "hadley" ? "n<sub>eff,core</sub>² − n<sub>eff,clad</sub>² = 2⟨n²⟩Δλ/λ (Hadley)" : "n<sub>eff,core</sub>² − n<sub>eff,clad</sub>² = ν<sub>core</sub> − ν<sub>clad</sub>, ν<sub>i</sub> = ⟨n n<sub>g</sub>⟩<sub>i</sub>(1 − λ²/λ<sub>i</sub>²) (effective frequency)");
+  h += one("Δn<sub>eff</sub> = n<sub>eff,core</sub> − n<sub>eff,clad</sub>", f(r.dn_eff, 5), "", `Δn<sub>eff</sub>/n<sub>eff</sub> = ${f(r.dn_rel, 4)}; Hadley's n̄Δλ/λ = ${f(r.dn_hadley, 4)} for comparison`);
+  if (r.guiding === "guiding") {
+    h += one("Normalized frequency V", f(r.V, 5), "", "k<sub>0</sub> a √(n<sub>eff,core</sub>² − n<sub>eff,clad</sub>²), a = D/2; single-mode for V &lt; 2.405");
+    h += one("Single-mode diameter limit", f(r.d_single_mode_um, 4), "µm", "D at which V = 2.405 (LP<sub>11</sub> cutoff)");
+    if (r.gth_core != null) h += one("Threshold gain of the core stack (1D)", f(r.gth_core, 5), "cm⁻¹", "plane-wave threshold of the core stack (the Results tab value when the core is the design as entered)");
+  }
+  h += `</tbody></table>`;
+  if (r.note) h += `<p class="note">${r.note} Diffraction / leaky-mode loss of anti-guided apertures comes in Stage B.</p>`;
+  if (r.modes && r.modes.length) {
+    h += `<table class="t res-table" style="margin-top:6px"><thead><tr><th>Mode</th><th class="r">λ (nm)</th><th class="r">Δλ from LP<sub>01</sub> (nm)</th><th class="r">Lateral confinement Γ<sub>lat</sub></th><th class="r">Threshold g<sub>th</sub> (cm⁻¹)</th><th class="r">u, w</th><th class="r">Degeneracy</th></tr></thead><tbody>`;
+    r.modes.forEach((m, i) => { h += `<tr><td><span style="display:inline-block;width:12px;height:3px;background:${AP_COLORS[i % AP_COLORS.length]};vertical-align:middle;margin-right:6px"></span>LP<sub>${m.l}${m.m}</sub></td><td class="n">${f(m.lambda, 7)}</td><td class="n">${f(m.dlambda_01, 4)}</td><td class="n">${f(m.gamma_lat, 4)}</td><td class="n">${f(m.gth, 5)}</td><td class="n">${f(m.u, 4)}, ${f(m.w, 4)}</td><td class="n">${m.degeneracy}</td></tr>`; });
+    h += `</tbody></table><p class="note">Per-mode threshold: the mode's decay rate is the field-weighted mean of the core and cladding rates (first-order effective frequency); gain only in the core wells, the wells outside unpumped. Diffraction and scattering at the aperture edge are not included yet (Stage B), so these are lower bounds. Weak-guidance LP modes (Gloge 1971).</p>`;
+  }
+  out.innerHTML = h;
+  const sel = apEl("ap-mode"), prev = sel.value;
+  sel.innerHTML = (r.modes || []).map((m, i) => `<option value="${i}">LP${m.l}${m.m}</option>`).join("");
+  if (prev && +prev < (r.modes || []).length) sel.value = prev;
+  if (!(r.modes && r.modes.length)) { hidePlots(); return; }
+  plots.forEach((id) => { apEl(id).parentElement.style.display = ""; });
+  apRadial(r); apMap(r); apVsD(r);
+}
+
+const apAx = (title, extra = {}) => Object.assign({ title: { text: title }, showline: true, mirror: true, linecolor: "#444", ticks: "outside", gridcolor: "#eef1f5", zeroline: false }, extra);
+
+function apRadial(r) {
+  const el = apEl("plot-ap-radial"), a = r.diameter_um / 2;
+  const tr = r.modes.map((m, i) => ({ x: m.r_um, y: m.I, mode: "lines", name: `LP<sub>${m.l}${m.m}</sub>`, showlegend: false,
+    line: { color: AP_COLORS[i % AP_COLORS.length], width: i === 0 ? 3 : 1.8 }, hovertemplate: `LP${m.l}${m.m}<br>r = %{x:.3f} µm<br>|E|² = %{y:.3f}<extra></extra>` }));
+  const rmax = r.modes[0].r_um[r.modes[0].r_um.length - 1];
+  Plotly.react(el, tr, { font: PLOT_FONT, margin: { l: 64, r: 20, t: 30, b: 50 }, title: { text: "Lateral intensity of each mode (peak = 1)", font: { size: 13 }, x: 0.01, xanchor: "left" },
+    xaxis: apAx("Radius r (µm)", { range: [0, rmax] }), yaxis: apAx("|E|² (along φ = 0)", { range: [0, 1.05] }),
+    shapes: [{ type: "rect", xref: "x", yref: "paper", x0: 0, x1: a, y0: 0, y1: 1, fillcolor: "rgba(55,178,77,0.08)", line: { width: 0 }, layer: "below" },
+      { type: "line", xref: "x", yref: "paper", x0: a, x1: a, y0: 0, y1: 1, line: { color: "#2b8a3e", width: 1.5, dash: "dash" } }],
+    annotations: [{ xref: "x", yref: "paper", x: a, y: 1, text: "aperture edge", showarrow: false, xanchor: "left", yanchor: "top", font: { size: 11, color: "#2b8a3e" }, xshift: 3 }] }, PLOT_CONFIG);
+  apEl("ap-legend").innerHTML = r.modes.map((m, i) => `<span><i style="background:${AP_COLORS[i % AP_COLORS.length]}"></i>LP<sub>${m.l}${m.m}</sub></span>`).join("");
+}
+
+function apMap(r) {
+  const el = apEl("plot-ap-map");
+  if (!r || !r.modes || !r.modes.length) return;
+  const m = r.modes[+apEl("ap-mode").value || 0], a = r.diameter_um / 2;
+  const R = Math.min(m.r_um[m.r_um.length - 1], Math.max(1.6 * a, a + 1.5));
+  const N = 121, xs = [], z = [];
+  for (let i = 0; i < N; i++) xs.push(-R + 2 * R * i / (N - 1));
+  const dr = m.r_um[1] - m.r_um[0];
+  for (let j = 0; j < N; j++) {
+    const rowz = [];
+    for (let i = 0; i < N; i++) {
+      const x = xs[i], y = xs[j], rr = Math.hypot(x, y), k = rr / dr, k0 = Math.floor(k);
+      const Ir = k0 + 1 < m.I.length ? m.I[k0] + (m.I[k0 + 1] - m.I[k0]) * (k - k0) : 0;
+      rowz.push(Ir * Math.cos(m.l * Math.atan2(y, x)) ** 2);
+    }
+    z.push(rowz);
+  }
+  Plotly.react(el, [{ type: "heatmap", x: xs, y: xs, z, colorscale: "Viridis", zmin: 0, zmax: 1, colorbar: { title: { text: "|E|²", side: "right" }, thickness: 12, len: 0.9 }, hovertemplate: "x = %{x:.2f} µm<br>y = %{y:.2f} µm<br>|E|² = %{z:.3f}<extra></extra>" }],
+    { font: PLOT_FONT, margin: { l: 64, r: 20, t: 30, b: 50 }, title: { text: `LP<sub>${m.l}${m.m}</sub> near field at the aperture (λ = ${fmt(m.lambda, 7)} nm)`, font: { size: 13 }, x: 0.01, xanchor: "left" },
+      xaxis: apAx("x (µm)", { constrain: "domain" }), yaxis: apAx("y (µm)", { scaleanchor: "x", scaleratio: 1, constrain: "domain" }),
+      shapes: [{ type: "circle", xref: "x", yref: "y", x0: -a, x1: a, y0: -a, y1: a, line: { color: "#fff", width: 1.5, dash: "dash" } }] }, PLOT_CONFIG);
+}
+
+function apVsD(r) {
+  const el = apEl("plot-ap-vsd"), v = r.vs_diameter;
+  if (!v) { Plotly.purge(el); return; }
+  const tr = Object.entries(v.lambda).map(([name, ys], i) => ({ x: v.D_um, y: ys, mode: "lines", name: name.replace(/^LP(\d)(\d+)$/, "LP<sub>$1$2</sub>"), connectgaps: false, showlegend: false,
+    line: { color: AP_COLORS[i % AP_COLORS.length], width: i === 0 ? 3 : 1.8 }, hovertemplate: `${name}<br>D = %{x:.2f} µm<br>λ = %{y:.4f} nm<extra></extra>` }));
+  const D = r.diameter_um;
+  Plotly.react(el, tr, { font: PLOT_FONT, margin: { l: 72, r: 20, t: 30, b: 50 }, title: { text: "Mode wavelengths vs aperture diameter", font: { size: 13 }, x: 0.01, xanchor: "left" },
+    xaxis: apAx("Aperture diameter D (µm)"), yaxis: apAx("Wavelength (nm)", { tickformat: ".2f" }),
+    shapes: [{ type: "line", xref: "x", yref: "paper", x0: D, x1: D, y0: 0, y1: 1, line: { color: "#868e96", width: 1, dash: "dot" } },
+      { type: "line", xref: "paper", yref: "y", x0: 0, x1: 1, y0: r.lambda_core, y1: r.lambda_core, line: { color: "#2b8a3e", width: 1, dash: "dash" } },
+      { type: "line", xref: "paper", yref: "y", x0: 0, x1: 1, y0: r.lambda_clad, y1: r.lambda_clad, line: { color: "#c92a2a", width: 1, dash: "dash" } }],
+    annotations: [{ xref: "paper", yref: "y", x: 1, y: r.lambda_core, text: "λ<sub>core</sub>", showarrow: false, xanchor: "right", yanchor: "bottom", font: { size: 11, color: "#2b8a3e" } },
+      { xref: "paper", yref: "y", x: 1, y: r.lambda_clad, text: "λ<sub>clad</sub>", showarrow: false, xanchor: "right", yanchor: "top", font: { size: 11, color: "#c92a2a" } }] }, PLOT_CONFIG);
+}
+
+function apCSV() {
+  const r = AP.res;
+  if (!r) { toast("Nothing to export: turn the aperture model on first.", true); return; }
+  let s = "# Aperture model (Phase 2 Stage A)\nquantity,value\n";
+  for (const k of ["diameter_um", "dispersion", "guiding", "lambda_core", "lambda_clad", "dlambda", "n_core", "n_clad", "dn_eff", "dn_rel", "dn_hadley", "V", "d_single_mode_um",
+    "ng_core", "ng_clad", "N_core", "N_clad", "tau_core_ps", "tau_clad_ps", "Q_core", "Q_clad", "gth_core", "clad_well_alpha"]) if (r[k] != null) s += `${k},${r[k]}\n`;
+  s += "\nlayer,kind,core,clad,clad_material,clad_thickness_nm\n";
+  for (const L of r.layers) s += `"${L.path}",${L.kind},${L.rule.core},${L.rule.clad},${L.rule.clad_material ? (L.rule.clad_material.material || "n=" + L.rule.clad_material.n_real) : ""},${L.rule.clad_thickness_nm ?? ""}\n`;
+  if (r.modes.length) {
+    s += "\nmode,lambda_nm,dlambda_from_LP01_nm,gamma_lat,gth_cm-1,u,w,degeneracy\n";
+    for (const m of r.modes) s += `LP${m.l}${m.m},${m.lambda},${m.dlambda_01},${m.gamma_lat},${m.gth ?? ""},${m.u},${m.w},${m.degeneracy}\n`;
+    s += "\nr_um," + r.modes.map((m) => `I_LP${m.l}${m.m}`).join(",") + "\n";
+    r.modes[0].r_um.forEach((x, i) => { s += `${x},${r.modes.map((m) => m.I[i]).join(",")}\n`; });
+  }
+  if (r.vs_diameter) {
+    const v = r.vs_diameter, names = Object.keys(v.lambda);
+    s += "\nD_um," + names.map((n) => `lambda_${n}_nm`).join(",") + "\n";
+    v.D_um.forEach((D, i) => { s += `${D},${names.map((n) => v.lambda[n][i] ?? "").join(",")}\n`; });
+  }
+  download(`${slug()}_aperture.csv`, s);
+}

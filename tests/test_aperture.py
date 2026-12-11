@@ -1,0 +1,224 @@
+"""Phase 2 Stage A aperture model (vcsel_sim/aperture.py, vcsel_sim/bessel.py).
+
+Checks, from the bottom up:
+  1. Bessel J_n, K_n against reference values (mpmath, 15 digits).
+  2. LP modes of a step-index cylinder: cutoffs at the zeros of J_{l-1} (Gloge 1971), propagation constants
+     against an independent finite-difference radial eigen-solver, and the closed-form confinement against
+     numerical quadrature.
+  3. The effective-frequency method end to end: for a stack whose cladding differs from the core by the SAME
+     permittivity step in every layer, the 3D problem separates exactly (E = Phi(r) psi(z)); the exact LP01
+     wavelength is found by iterating the 1D solver with eps_j - C/k0^2, and the aperture model must agree.
+  4. Region stacks: what each aperture type keeps, removes or replaces; the oxide core equals the 1D design.
+"""
+import json
+import pathlib
+
+import numpy as np
+import pytest
+
+from vcsel_sim import aperture, laser
+from vcsel_sim.bessel import jn, kn
+from vcsel_sim.structure import Structure, Layer, Group
+
+EX = pathlib.Path(__file__).resolve().parents[1] / "examples"
+
+
+# ------------------------------------------------------------------------------------------------ 1
+@pytest.mark.parametrize("n,x,val", [(0, 1.0, 0.7651976865579666), (1, 2.5, 0.4970941024642741),
+                                     (5, 10.0, -0.2340615281867936), (0, 2.404825557695773, 0.0),
+                                     (2, 0.1, 0.001248958658799919), (3, 30.0, 0.129211228759725)])
+def test_bessel_j(n, x, val):
+    assert jn(n, x) == pytest.approx(val, abs=3e-15)
+
+
+@pytest.mark.parametrize("n,x,val", [(0, 1.0, 0.42102443824070834), (1, 0.5, 1.656441120003301),
+                                     (2, 3.0, 0.06151045847174204), (0, 0.01, 4.721244730161095),
+                                     (1, 10.0, 1.864877345382558e-05), (4, 2.0, 2.19591592741196)])
+def test_bessel_k(n, x, val):
+    assert kn(n, x) == pytest.approx(val, rel=2e-14)
+
+
+# ------------------------------------------------------------------------------------------------ 2
+def _fd_modes(V, l, S=8.0, per_unit=200):
+    """-(1/s)(s f')' + l^2/s^2 f - V^2 [s<1] f = -w^2 f, cell-centered finite volumes, s = 1 on a cell face."""
+    h = 1.0 / per_unit
+    N = int(S * per_unit)
+    s = (np.arange(N) + 0.5) * h
+    sp, sm = s + h / 2, s - h / 2
+    main = (sp + sm) / (s * h * h) + l * l / s ** 2 - V * V * (s < 1)
+    off = -sp[:-1] / (h * h)
+    # symmetrize with sqrt(s): A = D^-1 T, D = diag(s) -> D^1/2 A D^-1/2
+    M = np.diag(main) + np.diag(off / np.sqrt(s[:-1] * s[1:]), 1) + np.diag(off / np.sqrt(s[:-1] * s[1:]), -1)
+    ev = np.linalg.eigvalsh(M)
+    return np.sqrt(-ev[ev < 0])          # w values, largest first after sort below
+
+
+@pytest.mark.parametrize("V", [1.5, 2.4, 3.5, 6.0])
+def test_lp_modes_match_finite_difference(V):
+    modes = aperture.lp_modes_V(V)
+    for l in range(0, 6):
+        ours = sorted([w for (ll, m, u, w) in modes if ll == l], reverse=True)
+        fd = sorted(_fd_modes(V, l), reverse=True)
+        fd = [w for w in fd if w > 0.05]       # FD on a finite domain cannot resolve modes right at cutoff
+        ours = [w for w in ours if w > 0.05]
+        assert len(ours) == len(fd)
+        for a, b in zip(ours, fd):
+            assert a == pytest.approx(b, abs=2e-4 * V)
+
+
+def test_lp_cutoffs_are_bessel_zeros():
+    # LP11 appears at V = j_{0,1}; LP21 and LP02 at j_{1,1} (Gloge 1971). LP0m modes approach cutoff with
+    # w exponentially small, so the check stays 0.05 above it
+    j01, j11 = 2.404825557695773, 3.831705970207512
+    names = lambda V: {(l, m) for (l, m, u, w) in aperture.lp_modes_V(V)}
+    assert names(j01 - 1e-2) == {(0, 1)}
+    assert names(j01 + 1e-2) == {(0, 1), (1, 1)}
+    assert names(j11 - 1e-2) == {(0, 1), (1, 1)}
+    assert names(j11 + 5e-2) == {(0, 1), (1, 1), (2, 1), (0, 2)}
+
+
+def test_confinement_closed_form_matches_quadrature():
+    for (l, m, u, w) in aperture.lp_modes_V(5.0):
+        Pc, Pcl = aperture.lp_power(l, u, w)
+        r = np.linspace(0, 1, 20001)
+        f = jn(l, u * r) ** 2 * r
+        Pc_num = np.trapezoid(f, r) if hasattr(np, "trapezoid") else np.trapz(f, r)
+        ro = np.linspace(1, 1 + 40 / w, 40001)
+        g = (jn(l, u) / kn(l, w)) ** 2 * kn(l, w * ro) ** 2 * ro
+        Pcl_num = np.trapezoid(g, ro) if hasattr(np, "trapezoid") else np.trapz(g, ro)
+        assert Pc == pytest.approx(Pc_num, rel=1e-6)
+        assert Pcl == pytest.approx(Pcl_num, rel=1e-5)
+
+
+# ------------------------------------------------------------------------------------------------ 3
+def _fixed(n, t, unit="waves", typ="undoped"):
+    return Layer(name=f"n={n}", index_mode="fixed", n_real=n, thickness=t, thickness_unit=unit, layer_type=typ)
+
+
+def _separable(delta=0.0, mark=False, lam0=980.0):
+    def L(n, t, unit="waves", typ="undoped"):
+        x = _fixed(n, t, unit, typ)
+        if mark:
+            x.aperture = {"kind": "custom", "clad": "replace",
+                          "clad_material": {"index_mode": "fixed", "n_real": float(np.sqrt(n * n - delta))}}
+        return x
+    st = [Group("top", 30, [L(3.5, .25), L(3.0, .25)], role="top_dbr"), L(3.3, .5), L(3.3, 10, "nm", "active"),
+          L(3.3, .5), Group("bot", 34, [L(3.0, .25), L(3.5, .25)], role="bottom_dbr")]
+    return Structure(design_wavelength=lam0, top=_fixed(1.0, 0, "nm"), substrate=_fixed(3.5, 0, "nm"), stack=st)
+
+
+@pytest.mark.parametrize("dn,a_um", [(0.004, 3.0), (0.01, 4.0), (0.002, 6.0)])
+def test_effective_frequency_method_exact_for_separable_stack(dn, a_um):
+    lam0 = 980.0
+    delta = 2 * 3.3 * dn
+    s = _separable(delta, True)
+    s.aperture = {"diameter_um": 2 * a_um, "dispersion": "hadley"}
+    r = aperture.analyze(s, with_threshold=False)
+    assert r["guiding"] == "guiding"
+
+    def shifted(c):
+        s2 = _separable()
+        def walk(items):
+            for it in items:
+                if isinstance(it, Group):
+                    walk(it.children)
+                else:
+                    it.thickness, it.thickness_unit = it.physical_thickness(lam0), "nm"
+                    it.n_real = float(np.sqrt(it.n_real ** 2 - c))
+        walk(s2.stack)
+        return s2
+
+    for mode in r["modes"][:3]:
+        l, m = mode["l"], mode["m"]
+        lam = mode["lambda"]
+        for _ in range(6):
+            k0 = 2 * np.pi / lam
+            V = k0 * a_um * 1e3 * np.sqrt(delta)
+            u = [uu for (ll, mm, uu, ww) in aperture.lp_modes_V(V, lmax=l) if (ll, mm) == (l, m)][0]
+            c = (u / (a_um * 1e3)) ** 2 / k0 ** 2
+            lam = laser.cold_cavity_mode(laser.Model(shifted(c)), lam).real
+        # second-order error of the linearization (and the unshifted outer media) only
+        assert mode["lambda"] == pytest.approx(lam, abs=2e-5 * (r["dlambda"]))
+
+
+def test_hadley_option_gives_n_dlambda_over_lambda():
+    s = _separable(2 * 3.3 * 0.003, True)
+    s.aperture = {"diameter_um": 6.0, "dispersion": "hadley"}
+    r = aperture.analyze(s, with_threshold=False)
+    assert r["dn_eff"] == pytest.approx(r["n_core"] * r["dlambda"] / r["lambda_core"], rel=2e-3)
+    # Hadley's normalized frequency V = k0 a sqrt(2 <eps> dlambda / lambda) (Serkland et al. 2000: V = 1.46 a[um]
+    # for <eps> = 10.98, dlambda = 1.54 nm at 855.81 nm)
+    k0 = 2 * np.pi / r["lambda_core"]
+    assert r["V"] == pytest.approx(k0 * 3000 * np.sqrt(2 * r["n_core"] ** 2 * r["dlambda"] / r["lambda_core"]), rel=2e-3)
+    assert 2 * np.pi / 0.85581 * np.sqrt(2 * 10.98 * 1.54 / 855.81) == pytest.approx(1.46, abs=0.005)
+
+
+# ------------------------------------------------------------------------------------------------ 4
+def _850_with_oxide(kind="oxide", **extra):
+    s = Structure.from_dict(json.loads((EX / "gaas_850nm_high_speed_chalmers.vcsel.json").read_text()))
+    for it in s.stack:
+        if isinstance(it, Layer) and "oxide aperture" in it.name:
+            it.aperture = {"kind": kind, **extra}
+    s.aperture = {"enabled": True, "diameter_um": 5.0}
+    return s
+
+
+def test_oxide_core_is_the_design_and_cladding_is_alox():
+    s = _850_with_oxide()
+    core, clad = aperture.region_structure(s, "core"), aperture.region_structure(s, "clad")
+    assert [f.layer.material for f in core.flatten()] == [f.layer.material for f in s.flatten()]
+    mats = [f.layer.material for f in clad.flatten()]
+    assert mats.count("AlOx") == 2
+    d_core = sum(f.thickness_nm for f in core.flatten())
+    assert sum(f.thickness_nm for f in clad.flatten()) == pytest.approx(d_core)
+    r = aperture.analyze(s)
+    a = laser.analyze(s)
+    assert r["gth_core"] == pytest.approx(a.threshold_gain, rel=1e-6)
+    assert r["guiding"] == "guiding" and r["dlambda"] > 0
+    assert r["modes"][0]["name"] == "LP01" and r["modes"][0]["gth"] >= r["gth_core"]
+    # higher-order modes leak more into the unpumped cladding -> higher threshold
+    assert r["modes"][1]["gth"] > r["modes"][0]["gth"]
+
+
+def test_oxide_shrinkage_and_kinds():
+    s = _850_with_oxide(clad_thickness_nm=28.0)
+    clad = aperture.region_structure(s, "clad")
+    t = [f.thickness_nm for f in clad.flatten() if f.layer.material == "AlOx"]
+    assert t == [28.0, 28.0]
+    s = _850_with_oxide("tj_etched")
+    assert len(aperture.region_structure(s, "clad").flatten()) == len(s.flatten()) - 2
+    s = _850_with_oxide("dielectric")
+    assert len(aperture.region_structure(s, "core").flatten()) == len(s.flatten()) - 2
+    assert len(aperture.region_structure(s, "clad").flatten()) == len(s.flatten())
+    s = _850_with_oxide("air_gap")
+    assert [f.layer.material for f in aperture.region_structure(s, "clad").flatten()].count("Air") == 2
+
+
+def test_replacement_keeps_physical_thickness_of_wave_layers():
+    s = _separable()
+    q = s.stack[1]                           # 0.5 wave n = 3.3 spacer
+    q.aperture = {"kind": "custom", "clad": "replace", "clad_material": {"material": "AlOx"}}
+    t0 = q.physical_thickness(980.0)
+    clad = aperture.region_structure(s, "clad")
+    assert clad.stack[1].thickness_unit == "nm" and clad.stack[1].thickness == pytest.approx(t0)
+
+
+def test_no_index_step_and_antiguide_flags():
+    s = _separable(0.0, True)
+    s.aperture = {"diameter_um": 6.0}
+    assert aperture.analyze(s, with_threshold=False)["guiding"] == "none"
+    s = _separable(-2 * 3.3 * 0.003, True)       # cladding index higher -> anti-guide
+    s.aperture = {"diameter_um": 6.0}
+    r = aperture.analyze(s, with_threshold=False)
+    assert r["guiding"] == "anti-guiding" and r["dlambda"] < 0 and r["modes"] == []
+
+
+def test_design_round_trip_keeps_aperture():
+    s = _850_with_oxide(clad_thickness_nm=27.9)
+    d = json.loads(json.dumps(s.to_dict()))
+    s2 = Structure.from_dict(d)
+    assert s2.aperture["diameter_um"] == 5.0
+    assert [L.aperture for _, L in aperture.aperture_layers(s2)] == [{"kind": "oxide", "clad_thickness_nm": 27.9}] * 2
+    # designs without an aperture are written exactly as before
+    plain = Structure.from_dict(json.loads((EX / "gaas_980nm_vcsel.vcsel.json").read_text())).to_dict()
+    assert "aperture" not in plain and all('"aperture":' not in json.dumps(i) for i in plain["stack"])

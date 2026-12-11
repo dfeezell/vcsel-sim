@@ -320,6 +320,19 @@ def longitudinal_modes(design_json, options_json="{}"):
         return fail(e)
 
 
+def aperture_analysis(design_json, options_json="{}"):
+    """Phase 2 Stage A: core / cladding resonances, effective-index step, guiding flag and LP modes."""
+    try:
+        from . import aperture
+        s = _structure(design_json)
+        o = json.loads(options_json or "{}")
+        r = aperture.analyze(s, max_modes=int(o.get("max_modes", 12)),
+                             with_threshold=bool(o.get("threshold", True)), diameters=o.get("diameters"))
+        return ok(r)
+    except Exception as e:
+        return fail(e)
+
+
 def export_vrt(design_json, threshold_gain=0.0):
     """Design -> older-format Vertical .vrt, returned base64-encoded."""
     try:
