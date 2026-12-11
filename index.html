@@ -336,14 +336,12 @@
         <label title="Off: nothing on this tab affects any other result. On: the design is solved twice, inside the aperture (core) and outside it (cladding), and the difference gives the lateral waveguide."><input type="checkbox" id="ap-on"> <b>Use the aperture model</b></label>
         <label title="Diameter of the aperture opening (circular)">Aperture diameter <input type="number" id="ap-d" step="any" min="0" style="width:64px"> µm</label>
         <label title="How the lateral index step is formed from the two resonances. Effective frequency (default, Wenzel &amp; Wünsche 1997): weights n·n_g, so material dispersion is included. Hadley (1995): weights n², i.e. Δn_eff/n_eff = Δλ/λ, no dispersion.">Lateral index step <select id="ap-disp"><option value="dispersive">effective frequency, n × group index (default)</option><option value="hadley">Hadley 1995, n² (no dispersion)</option></select></label>
-        <label title="Absorption of the unpumped wells outside the aperture. 0 = transparent (the default assumption); a positive value adds this loss to the active layers of the cladding stack only."><span>Unpumped wells outside: α</span> <input type="number" id="ap-wa" step="any" value="0" style="width:60px"> cm<sup>−1</sup></label>
-        <span class="spacer"></span>
-        <button class="btn sm" id="ap-csv">CSV</button>
+        <label title="Absorption of the unpumped wells outside the aperture. 0 = transparent (the default assumption); a positive value adds this loss to the active layers of the cladding stack only."><span>Unpumped wells outside: α</span> <input type="number" id="ap-wa" step="any" value="0" style="width:60px"> <span>cm<sup>−1</sup></span></label>
       </div>
       <div class="plot-opts">
         <b>Aperture layers</b>
         <label title="Each layer that is different inside and outside the aperture. Usually one layer (the oxidation layer, the tunnel-junction layer); add more only if the aperture involves several layers, e.g. two oxide layers or all the layers of a tunnel junction.">Add a layer <select id="ap-add"></select></label>
-        <span class="hint">The design as entered is one stack. List here the layer (or layers, e.g. two oxide layers) that form the aperture, and pick the aperture type; the type sets what the layer becomes outside the aperture. The core and cladding stacks are built from that.</span>
+        <span class="hint">Usually one layer. The design as entered is the stack inside the aperture; the aperture type sets what each listed layer becomes outside it.</span>
       </div>
       <div id="ap-layers" class="table-scroll"></div>
       <div id="ap-out"></div>

@@ -359,7 +359,12 @@ async function tab(p, name) { await p.click(`[data-tab="${name}"]`); await idle(
     r = await p.evaluate(() => AP.res);
     ok(r && r.dlambda > 0 && r.dlambda < dlAlOx && !(await errToast(p)), "aperture", `oxide custom index: Δλ ${r && r.dlambda} vs AlOx ${dlAlOx}`);
     await checkArea(p, "aperture (oxide custom n, k)", "#tab-aperture", "ap_oxide_nk");
+    ok(!(await p.evaluate(() => !!document.querySelector('#ap-layers option[value="Generic"]'))), "aperture", "Generic (fixed index) offered as an aperture material");
     await setK("clad_material.material", "AlOx");
+    // custom: "replaced by" works at once with the material the menu shows (Air)
+    await setK("kind", "custom"); await setK("clad", "replace");
+    ok(!(await p.evaluate(() => AP.err)) && (await p.evaluate(() => AP.res && AP.res.dn_eff)) != null, "aperture", "custom 'replaced by' without picking a material gives an error");
+    await setK("kind", "oxide");
     await p.selectOption("#ap-disp", "hadley"); await idle(p, 400);
     r = await p.evaluate(() => AP.res);
     ok(r && r.dispersion === "hadley" && Math.abs(r.dn_eff - r.dn_hadley) < 0.02 * Math.abs(r.dn_hadley), "aperture", "Hadley option: Δn_eff differs from n̄Δλ/λ");

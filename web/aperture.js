@@ -25,7 +25,6 @@ function initApertureTab() {
   ["ap-on", "ap-d", "ap-disp", "ap-wa"].forEach((id) => apEl(id).addEventListener("change", () => { apToDesign(); changed(); }));
   apEl("ap-add").addEventListener("change", apAddLayer);
   apEl("ap-mode").addEventListener("change", () => apMap(AP.res));
-  apEl("ap-csv").addEventListener("click", apCSV);
   apFromDesign();
 }
 
@@ -40,7 +39,7 @@ function apToDesign() {
 function apFromDesign() {
   const a = (S.design && S.design.aperture) || {};
   apEl("ap-on").checked = !!a.enabled;
-  apEl("ap-d").value = a.diameter_um ?? "";
+  apEl("ap-d").value = a.diameter_um ?? 5;
   apEl("ap-disp").value = a.dispersion === "hadley" ? "hadley" : "dispersive";
   apEl("ap-wa").value = a.clad_well_alpha ?? 0;
   AP.res = null;
@@ -81,7 +80,7 @@ function apMatSelect(spec, key) {
   const fixed = spec && spec.index_mode === "fixed";
   const cur = fixed ? "__fixed" : (spec && spec.material) || "";
   const m = !fixed && S.matByKey[cur];
-  return `<select data-k="${key}.material"><option value="__fixed" ${fixed ? "selected" : ""}>custom index (n, k)</option>${matOptions(cur)}</select>`
+  return `<select data-k="${key}.material"><option value="__fixed" ${fixed ? "selected" : ""}>custom index (n, k)</option>${matOptions(cur).replace(/<option value="Generic"[^>]*>[^<]*<\/option>/, "")}</select>`
     + (fixed ? ` n <input type="number" step="any" data-k="${key}.n_real" value="${spec.n_real ?? ""}" title="Real part of the refractive index"> k <input type="number" step="any" min="0" data-k="${key}.n_imag" value="${spec.n_imag ?? 0}" title="Extinction coefficient (k > 0 means loss)">`
       : (m && m.x_label ? ` ${esc(m.x_label)} <input type="number" step="any" data-k="${key}.x" value="${spec.x ?? 0}">` : "")
       + (m && m.y_label ? ` ${esc(m.y_label)} <input type="number" step="any" data-k="${key}.y" value="${spec.y ?? 0}">` : ""));
@@ -95,7 +94,7 @@ function apLayersUI() {
   apEl("ap-add").innerHTML = `<option value="">${marked.length ? "another layer (optional)…" : "choose the aperture layer…"}</option>` + leaves.filter((x) => !x.L.aperture)
     .map((x) => `<option value="${x.L._id}">${esc(uniLabel(x.path))}</option>`).join("");
   if (!marked.length) { apEl("ap-layers").innerHTML = `<p class="note" style="margin:4px 12px">No aperture layer yet. Pick the layer that forms the aperture (for example the Al<sub>0.98</sub>Ga<sub>0.02</sub>As oxidation layer, the tunnel-junction layers, or the SiO<sub>2</sub> aperture layer) in <b>Add</b>.</p>`; return; }
-  let h = `<table class="ap-layers"><thead><tr><th>Layer</th><th>Aperture type</th><th>Inside (core)</th><th>Outside (cladding)</th><th title="Thickness of this layer outside the aperture, if it differs (e.g. oxide shrinkage: about 7% for Al0.98Ga0.02As and 12–13% for AlAs, Choquette et al. 1997). Blank = same as entered.">Outside thickness</th><th></th></tr></thead><tbody>`;
+  let h = `<table class="ap-layers"><colgroup><col style="width:24%"><col style="width:25%"><col style="width:14%"><col><col style="width:40px"></colgroup><thead><tr><th>Layer</th><th>Aperture type</th><th>Inside (core)</th><th>Outside (cladding)</th><th></th></tr></thead><tbody>`;
   for (const { L, path } of marked) {
     const a = L.aperture, k = a.kind || "custom", [c0, k0, rep] = AP_RULE[k] || AP_RULE.custom;
     const core = a.core || c0, clad = a.clad || k0;
@@ -106,12 +105,12 @@ function apLayersUI() {
     const fixedClad = { air_gap: "air" }[k];
     const cladCell = k === "custom" ? actSel("clad", clad) + (clad === "replace" ? " " + apMatSelect(cladSpec, "clad_material") : "")
       : fixedClad ? fixedClad
-      : k === "oxide" ? `<span title="The oxidized layer outside the aperture. Default AlOx (Knopp et al. 1998). Choose another material, or a custom index (n, k) for a measured oxide, e.g. in InP or GaN devices.">oxide: ${apMatSelect(cladSpec, "clad_material")}</span>`
-      : k === "tj_regrown" ? "regrowth material: " + apMatSelect(cladSpec, "clad_material")
+      : k === "oxide" ? `<span title="The oxidized layer outside the aperture. Default AlOx (Knopp et al. 1998). Choose another material, or a custom index (n, k) for a measured oxide, e.g. in InP or GaN devices.">${apMatSelect(cladSpec, "clad_material")}</span>`
+      : k === "tj_regrown" ? `<span title="The material grown over the etched tunnel junction (InP by default)">${apMatSelect(cladSpec, "clad_material")}</span>`
       : clad === "remove" ? "absent" : "as entered";
-    const thk = clad === "remove" || k === "air_gap" ? "—" : `<input type="number" step="any" min="0" data-k="clad_thickness_nm" value="${a.clad_thickness_nm ?? ""}" placeholder="same"> nm`;
+    const thk = clad === "remove" || k === "air_gap" ? "" : `<div class="ap-thk" title="Thickness of this layer outside the aperture, if it differs from the layer as entered (e.g. oxide shrinkage: about 7% for Al0.98Ga0.02As and 12–13% for AlAs, Choquette et al. 1997). Blank = same as entered.">thickness <input type="number" step="any" min="0" data-k="clad_thickness_nm" value="${a.clad_thickness_nm ?? ""}" placeholder="same"> nm</div>`;
     h += `<tr data-id="${L._id}"><td class="ap-path">${subHTML(path)}</td><td><select data-k="kind" title="${esc((AP_KINDS.find((x) => x[0] === k) || AP_KINDS[5])[2])}">${AP_KINDS.map(([v, t, tip]) => `<option value="${v}" title="${esc(tip)}" ${v === k ? "selected" : ""}>${esc(t)}</option>`).join("")}</select></td>`
-      + `<td>${coreCell}</td><td>${cladCell}</td><td>${thk}</td><td><button class="btn sm" data-act="rm" title="Remove this layer from the aperture">✕</button></td></tr>`;
+      + `<td>${coreCell}</td><td>${cladCell}${thk}</td><td><button class="btn sm" data-act="rm" title="Remove this layer from the aperture">✕</button></td></tr>`;
   }
   apEl("ap-layers").innerHTML = h + "</tbody></table>";
   apEl("ap-layers").querySelectorAll("tr[data-id]").forEach((tr) => {
@@ -124,12 +123,16 @@ function apLayersUI() {
 function apEdit(L, key, val) {
   const a = L.aperture;
   if (key === "kind") { L.aperture = { kind: val }; if (a.clad_thickness_nm != null) L.aperture.clad_thickness_nm = a.clad_thickness_nm; return; }
-  if (key === "core" || key === "clad") { a[key] = val; return; }
+  if (key === "core" || key === "clad") {
+    a[key] = val;
+    if (val === "replace" && !a[key + "_material"]) a[key + "_material"] = { material: "Air", x: 0, y: 0 };
+    return;
+  }
   if (key === "clad_thickness_nm") { if (val === "") delete a.clad_thickness_nm; else a.clad_thickness_nm = Math.max(0, Number(val)); return; }
   const [obj, f] = key.split(".");
   const rep = (AP_RULE[a.kind] || [])[2];
   const spec = a[obj] || (obj === "clad_material" && rep ? { material: rep } : { material: "Air" });
-  if (f === "material") a[obj] = val === "__fixed" ? { index_mode: "fixed", n_real: 1.6 } : { material: val, x: 0, y: 0 };
+  if (f === "material") a[obj] = val === "__fixed" ? { index_mode: "fixed", n_real: spec.index_mode === "fixed" ? spec.n_real : 1.6, n_imag: 0 } : { material: val, x: 0, y: 0 };
   else a[obj] = Object.assign({}, spec, { [f]: Number(val) });
 }
 
@@ -158,7 +161,7 @@ function apRender() {
   const flag = r.guiding === "guiding" ? `Index guiding: Δn<sub>eff</sub> = +${fmt(r.dn_eff, 3)}` : r.guiding === "anti-guiding" ? `Anti-guiding: Δn<sub>eff</sub> = ${fmt(r.dn_eff, 3)}` : "No lateral index step";
   const row = (lab, c, cl, u, def) => `<tr><td>${lab}</td><td class="n">${c}</td><td class="n">${cl}</td><td>${u || ""}</td><td class="def">${def || ""}</td></tr>`;
   const f = (v, d = 6) => (v == null || !Number.isFinite(v) ? "—" : fmt(v, d));
-  let h = `<div class="ap-flag ${r.guiding}">${flag}</div>`;
+  let h = `<div class="ap-flag-row"><div class="ap-flag ${r.guiding}">${flag}</div><button class="btn sm" id="ap-csv" title="All results of this tab as CSV">CSV</button></div>`;
   h += `<table class="t res-table"><colgroup><col style="width:27%"><col style="width:13%"><col style="width:13%"><col style="width:7%"><col></colgroup><thead><tr><th>Quantity</th><th class="r">Core (inside)</th><th class="r">Cladding (outside)</th><th>Unit</th><th>Definition</th></tr></thead><tbody>`;
   h += row("Cold-cavity resonance λ", f(r.lambda_core, 7), f(r.lambda_clad, 7), "nm", "real part of the quasi-normal mode of each 1D stack (wells unpumped)");
   h += row("Field-weighted index √⟨n²⟩", f(r.n_core, 5), "", "", "|E|²-weighted over the core stack; reference for n<sub>eff</sub>");
@@ -183,6 +186,7 @@ function apRender() {
     h += `</tbody></table><p class="note">Per-mode threshold: the mode's decay rate is the field-weighted mean of the core and cladding rates (first-order effective frequency); gain only in the core wells, the wells outside unpumped. Diffraction and scattering at the aperture edge are not included yet (Stage B), so these are lower bounds. Weak-guidance LP modes (Gloge 1971).</p>`;
   }
   out.innerHTML = h;
+  apEl("ap-csv").addEventListener("click", apCSV);
   const sel = apEl("ap-mode"), prev = sel.value;
   sel.innerHTML = (r.modes || []).map((m, i) => `<option value="${i}">LP${m.l}${m.m}</option>`).join("");
   if (prev && +prev < (r.modes || []).length) sel.value = prev;
