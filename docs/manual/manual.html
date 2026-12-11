@@ -52,7 +52,7 @@
   <div class="t2">User manual: operation and physics</div>
   <div class="t3">
     One-dimensional transfer-matrix design tool for vertical-cavity surface-emitting lasers<br>
-    Phase 1 (1D) + Phase 2 Stage A (apertures) &nbsp;·&nbsp; simulator version 3.97 &nbsp;·&nbsp; manual revision {{DATE}}<br>
+    Phase 1 (1D) + Phase 2 Stage A (apertures) &nbsp;·&nbsp; simulator version 3.98 &nbsp;·&nbsp; manual revision {{DATE}}<br>
     Simulator: <span class="mono">https://dfeezell.github.io/vcsel-sim/</span><br>
     Source: <span class="mono">https://github.com/dfeezell/vcsel-sim</span>
   </div>
@@ -263,10 +263,10 @@
 <h2>4.11 Aperture (Phase 2, optional)</h2>
 <p>Off until <b>Use the aperture model</b> is ticked; with it off nothing on this tab affects any other result, and the 1D results never change. The design you build is one stack. For each layer that forms the aperture you choose, on this tab, how it differs inside the aperture (the <i>core</i>) and outside it (the <i>cladding</i>); the program builds the two 1D stacks from that and solves both (Chapter 16). Layers that are part of the aperture carry an <b>ap</b> badge in the stack panel.</p>
 <p><b>Settings.</b> <i>Aperture diameter</i> D of the (circular) opening. <i>Lateral index step</i>: <i>effective frequency</i> (default) includes material dispersion through the n·n<sub>g</sub> weighting; <i>Hadley 1995</i> uses n², the textbook Δn<sub>eff</sub>/n<sub>eff</sub> = Δλ/λ (Section 16.2). <i>Unpumped wells outside: α</i> is the absorption of the active layers in the cladding stack (0 = transparent, the default assumption); it affects only the per-mode thresholds.</p>
-<p><b>Aperture layers.</b> Pick a layer in <b>Add</b>; its type is guessed from its name and material and can be changed:</p>
+<p><b>Aperture layers.</b> Pick the layer that forms the aperture in <b>Add a layer</b>; its type is guessed from its name and material and can be changed. The type fixes what the layer becomes outside the aperture (only the planarized buried TJ asks for the regrowth material, and Custom for everything). Usually one layer is enough; add more only when the aperture involves several layers, such as two oxide layers or all the layers of a tunnel junction. The layer editor shows whether a layer is an aperture layer.</p>
 <table>
 <tr><th style="width:24%">Type</th><th style="width:20%">Inside (core)</th><th>Outside (cladding)</th></tr>
-<tr><td>Oxide</td><td>as entered (e.g. Al<sub>0.98</sub>Ga<sub>0.02</sub>As)</td><td>replaced by AlO<sub>x</sub> (Knopp et al. 1998), or another material you choose. Enter the oxide's own thickness under <i>Outside thickness</i> if you want the shrinkage (about 7% for Al<sub>0.98</sub>Ga<sub>0.02</sub>As and 12–13% for AlAs, Choquette et al. 1997); blank = same thickness.</td></tr>
+<tr><td>Oxide</td><td>as entered (e.g. Al<sub>0.98</sub>Ga<sub>0.02</sub>As)</td><td>replaced by AlO<sub>x</sub> (Knopp et al. 1998); for a measured oxide index use Custom with a fixed n. Enter the oxide's own thickness under <i>Outside thickness</i> if you want the shrinkage (about 7% for Al<sub>0.98</sub>Ga<sub>0.02</sub>As and 12–13% for AlAs, Choquette et al. 1997); blank = same thickness.</td></tr>
 <tr><td>Air gap</td><td>as entered</td><td>replaced by air (lateral undercut etch).</td></tr>
 <tr><td>Buried TJ, etched step</td><td>as entered (the tunnel-junction layers)</td><td>absent: the regrowth follows the etch step, so everything above sits lower and the cladding cavity is shorter.</td></tr>
 <tr><td>Buried TJ, planarized</td><td>as entered</td><td>replaced by the regrowth material (InP by default).</td></tr>

@@ -391,7 +391,7 @@ body.is-busy, body.is-busy * { cursor: progress !important; }
 
 /* Aperture tab (Phase 2 Stage A) */
 .badge.ap { background: #e6fcf5; color: #087f5b; margin-left: 4px; }
-.ap-layers { border-collapse: collapse; font-size: 12.5px; margin: 4px 12px 6px; }
+.ap-layers { border-collapse: collapse; font-size: 12.5px; margin: 4px 12px 6px; width: calc(100% - 24px); }
 .ap-layers th, .ap-layers td { padding: 3px 8px; border-bottom: 1px solid #eef1f5; text-align: left; vertical-align: middle; }
 .ap-layers th { font-weight: 600; color: #495057; }
 .ap-layers select, .ap-layers input { font-size: 12px; }
@@ -405,5 +405,6 @@ body.is-busy, body.is-busy * { cursor: progress !important; }
 .ap-legend i { display: inline-block; width: 22px; height: 3px; border-radius: 1px; margin-right: 5px; }
 #ap-out .res-table { margin-bottom: 4px; }
 .ap-map-row { display: flex; justify-content: center; align-items: center; gap: 8px; font-size: 12.5px; margin: 2px 0 6px; }
-.ap-layers td.ap-path { min-width: 180px; max-width: 360px; }
+.ap-layers td.ap-path { min-width: 160px; }
+.ap-layers select[data-k=kind] { max-width: 210px; }
 .ap-layers td select[data-k$="material"] { max-width: 220px; }

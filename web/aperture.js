@@ -92,7 +92,7 @@ function apLayersUI() {
   if (!S.design) return;
   const leaves = apLeaves();
   const marked = leaves.filter((x) => x.L.aperture);
-  apEl("ap-add").innerHTML = `<option value="">choose a layer…</option>` + leaves.filter((x) => !x.L.aperture)
+  apEl("ap-add").innerHTML = `<option value="">${marked.length ? "another layer (optional)…" : "choose the aperture layer…"}</option>` + leaves.filter((x) => !x.L.aperture)
     .map((x) => `<option value="${x.L._id}">${esc(uniLabel(x.path))}</option>`).join("");
   if (!marked.length) { apEl("ap-layers").innerHTML = `<p class="note" style="margin:4px 12px">No aperture layer yet. Pick the layer that forms the aperture (for example the Al<sub>0.98</sub>Ga<sub>0.02</sub>As oxidation layer, the tunnel-junction layers, or the SiO<sub>2</sub> aperture layer) in <b>Add</b>.</p>`; return; }
   let h = `<table class="ap-layers"><thead><tr><th>Layer</th><th>Aperture type</th><th>Inside (core)</th><th>Outside (cladding)</th><th title="Thickness of this layer outside the aperture, if it differs (e.g. oxide shrinkage: about 7% for Al0.98Ga0.02As and 12–13% for AlAs, Choquette et al. 1997). Blank = same as entered.">Outside thickness</th><th></th></tr></thead><tbody>`;
@@ -103,9 +103,12 @@ function apLayersUI() {
     const coreCell = k === "custom" ? actSel("core", core) + (core === "replace" ? " " + apMatSelect(a.core_material || { material: "Air" }, "core_material") : "")
       : core === "remove" ? "absent" : "as entered";
     const cladSpec = a.clad_material || (rep ? { material: rep } : { material: "Air" });
-    const cladCell = (k === "custom" ? actSel("clad", clad) + " " : (clad === "remove" ? "absent" : clad === "keep" ? "as entered" : "replaced by "))
-      + (clad === "replace" ? apMatSelect(cladSpec, "clad_material") : "");
-    const thk = clad === "remove" ? "—" : `<input type="number" step="any" min="0" data-k="clad_thickness_nm" value="${a.clad_thickness_nm ?? ""}" placeholder="same"> nm`;
+    const fixedClad = { oxide: "oxidized to AlO<sub>x</sub> (Knopp 1998)", air_gap: "air" }[k];
+    const cladCell = k === "custom" ? actSel("clad", clad) + (clad === "replace" ? " " + apMatSelect(cladSpec, "clad_material") : "")
+      : fixedClad ? fixedClad
+      : k === "tj_regrown" ? "regrowth material: " + apMatSelect(cladSpec, "clad_material")
+      : clad === "remove" ? "absent" : "as entered";
+    const thk = clad === "remove" || k === "air_gap" ? "—" : `<input type="number" step="any" min="0" data-k="clad_thickness_nm" value="${a.clad_thickness_nm ?? ""}" placeholder="same"> nm`;
     h += `<tr data-id="${L._id}"><td class="ap-path">${subHTML(path)}</td><td><select data-k="kind" title="${esc((AP_KINDS.find((x) => x[0] === k) || AP_KINDS[5])[2])}">${AP_KINDS.map(([v, t, tip]) => `<option value="${v}" title="${esc(tip)}" ${v === k ? "selected" : ""}>${esc(t)}</option>`).join("")}</select></td>`
       + `<td>${coreCell}</td><td>${cladCell}</td><td>${thk}</td><td><button class="btn sm" data-act="rm" title="Remove this layer from the aperture">✕</button></td></tr>`;
   }
