@@ -407,7 +407,8 @@ body.is-busy, body.is-busy * { cursor: progress !important; }
 .ap-legend > span { white-space: nowrap; display: inline-flex; align-items: center; }
 .ap-legend i { display: inline-block; width: 22px; height: 3px; border-radius: 1px; margin-right: 5px; }
 #ap-out .res-table { margin-bottom: 4px; }
-.ap-map-row { display: flex; justify-content: center; align-items: center; gap: 8px; font-size: 12.5px; margin: 2px 0 6px; }
+.ap-map-row label { white-space: nowrap; }
+.ap-map-row { flex-wrap: wrap; display: flex; justify-content: center; align-items: center; gap: 8px; font-size: 12.5px; margin: 2px 0 6px; }
 .ap-layers td.ap-path { min-width: 160px; }
 .ap-layers td > select, .ap-layers td > span > select { width: 100%; max-width: 100%; box-sizing: border-box; }
 .ap-layers td > select[data-k=core], .ap-layers td > select[data-k=clad] { width: auto; margin-bottom: 3px; }

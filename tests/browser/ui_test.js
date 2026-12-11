@@ -371,6 +371,21 @@ async function tab(p, name) { await p.click(`[data-tab="${name}"]`); await idle(
     await p.selectOption("#ap-disp", "dispersive"); await idle(p, 300);
     await p.selectOption("#ap-mode", "1").catch(() => {}); await idle(p, 300);
     await checkArea(p, "aperture (LP11 map)", "#tab-aperture", "ap_lp11");
+    // 3D view and line cut of the selected mode; clicking the map moves the cut
+    ok(await p.evaluate(() => { const g = document.getElementById("plot-ap-3d"); return !!(g.data && g.data[0].type === "surface" && g.data[0].z.length > 10); }), "aperture", "3D mode plot missing");
+    let cut = await p.evaluate(() => { const g = document.getElementById("plot-ap-cut"); return g.data && g.data[0].y; });
+    ok(cut && cut.length > 100 && Math.max(...cut) > 0.3, "aperture", "line cut missing or empty");
+    await p.locator("#plot-ap-map").scrollIntoViewIfNeeded();
+    const mb = await p.locator("#plot-ap-map .nsewdrag").first().boundingBox();
+    await p.mouse.move(mb.x + mb.width / 2, mb.y + mb.height * 0.3); await sleep(200);
+    await p.mouse.click(mb.x + mb.width / 2, mb.y + mb.height * 0.3); await idle(p, 300);
+    ok(await p.evaluate(() => AP.cut.dir === "h" && AP.cut.pos > 0.1 && Math.abs(+document.getElementById("ap-cut-pos").value - AP.cut.pos) < 1e-9), "aperture", "clicking the map did not move the line cut");
+    await p.selectOption("#ap-cut-dir", "a"); await p.fill("#ap-cut-pos", "90"); await p.press("#ap-cut-pos", "Enter"); await idle(p, 300);
+    // LP11 (cos² lφ) is zero along φ = 90°
+    cut = await p.evaluate(() => document.getElementById("plot-ap-cut").data[0].y);
+    ok(Math.max(...cut) < 1e-6, "aperture", `LP11 cut at φ = 90° should be zero (max ${Math.max(...cut)})`);
+    await checkArea(p, "aperture (3D + cut)", "#tab-aperture", "ap_cut");
+    await p.selectOption("#ap-cut-dir", "h"); await idle(p, 200);
     const [dl] = await Promise.all([p.waitForEvent("download", { timeout: 15000 }).catch(() => null), p.click("#ap-csv")]);
     ok(dl, "aperture", "CSV export did not download");
     ok(Math.abs((await p.evaluate(() => S.analysis.results.threshold_gain)) - g850) < 1e-9 * g850, "aperture", "the aperture model changed the 1D g_th");

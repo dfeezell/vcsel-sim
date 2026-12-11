@@ -135,7 +135,7 @@ async function boot() {
     S.materials = call("material_catalog").materials;
     S.materials.forEach((m) => (S.matByKey[m.key] = m));
     initMaterialsTab(); initDbrTab(); initDbrExtras(); initStackViews(); initSweepTab(); if (typeof initActiveTab === "function") initActiveTab(); if (typeof initMeasured === "function") initMeasured(); if (typeof initApertureTab === "function") initApertureTab();
-    ["#plot-field", "#plot-refl", "#plot-sweep", "#plot-mat", "#plot-dbr", "#plot-dbr-pairs", "#plot-ar-gain", "#plot-ar-li", "#plot-ar-spec", "#plot-ap-radial", "#plot-ap-map", "#plot-ap-vsd"].forEach((sel) => addPlotBar($(sel)));
+    ["#plot-field", "#plot-refl", "#plot-sweep", "#plot-mat", "#plot-dbr", "#plot-dbr-pairs", "#plot-ar-gain", "#plot-ar-li", "#plot-ar-spec", "#plot-ap-radial", "#plot-ap-map", "#plot-ap-3d", "#plot-ap-cut", "#plot-ap-vsd"].forEach((sel) => addPlotBar($(sel)));
     let start = "gaas_980";
     try { const saved = localStorage.getItem("vcsel-design"); if (saved) { setDesign(JSON.parse(saved), false); start = null; } } catch (e) { /* ignore */ }
     if (start) loadTemplate(start);
@@ -959,7 +959,7 @@ if (window.ResizeObserver) {
       }, 250);
     }
   }));
-  ["#plot-field", "#plot-refl", "#plot-sweep", "#plot-mat", "#plot-dbr", "#plot-dbr-pairs", "#plot-ar-gain", "#plot-ar-li", "#plot-ar-spec", "#plot-ap-radial", "#plot-ap-map", "#plot-ap-vsd"].forEach((sel) => { const el = $(sel); if (el) ro.observe(el); });
+  ["#plot-field", "#plot-refl", "#plot-sweep", "#plot-mat", "#plot-dbr", "#plot-dbr-pairs", "#plot-ar-gain", "#plot-ar-li", "#plot-ar-spec", "#plot-ap-radial", "#plot-ap-map", "#plot-ap-3d", "#plot-ap-cut", "#plot-ap-vsd"].forEach((sel) => { const el = $(sel); if (el) ro.observe(el); });
 }
 function kpi(k, v, u = "") { return `<div class="kpi"><div class="k">${k}</div><div class="v">${v}<span class="u">${u}</span></div></div>`; }
 function renderKpis() {
