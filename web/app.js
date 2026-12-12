@@ -135,7 +135,7 @@ async function boot() {
     S.materials = call("material_catalog").materials;
     S.materials.forEach((m) => (S.matByKey[m.key] = m));
     initMaterialsTab(); initDbrTab(); initDbrExtras(); initStackViews(); initSweepTab(); if (typeof initActiveTab === "function") initActiveTab(); if (typeof initMeasured === "function") initMeasured(); if (typeof initApertureTab === "function") initApertureTab();
-    ["#plot-field", "#plot-refl", "#plot-sweep", "#plot-mat", "#plot-dbr", "#plot-dbr-pairs", "#plot-ar-gain", "#plot-ar-li", "#plot-ar-spec", "#plot-ap-radial", "#plot-ap-map", "#plot-ap-vsd"].forEach((sel) => addPlotBar($(sel)));
+    ["#plot-field", "#plot-refl", "#plot-sweep", "#plot-mat", "#plot-dbr", "#plot-dbr-pairs", "#plot-ar-gain", "#plot-ar-li", "#plot-ar-spec", "#plot-ap-radial", "#plot-ap-map", "#plot-ap-3d", "#plot-ap-cut", "#plot-ap-vsd"].forEach((sel) => addPlotBar($(sel)));
     let start = "gaas_980";
     try { const saved = localStorage.getItem("vcsel-design"); if (saved) { setDesign(JSON.parse(saved), false); start = null; } } catch (e) { /* ignore */ }
     if (start) loadTemplate(start);
@@ -553,7 +553,6 @@ function renderProps() {
       <label>Repetitions</label><div class="pair"><input type="number" min="0" step="1" data-f="repeats" value="${it.repeats}"><span class="hint">number of periods (DBR pairs, QWs…)</span></div>
       <label>Role</label><select data-f="role">${ROLES.map(([v, l]) => `<option value="${v}" ${v === it.role ? "selected" : ""}>${l}</option>`).join("")}</select>
       <div class="full hint">Mark the mirror groups as Top / Bottom DBR so the Reflectance tab can show each mirror from the cavity, and the loss budget can be split by region. Layers inside a group are listed top → bottom.</div>
-      <label>Apertured</label><div class="pair"><input type="checkbox" data-f="apertured" ${it.apertured ? "checked" : ""} disabled><span class="hint">2D aperture analysis — coming in phase 2</span></div>
       ${gradingForm(it)}
       ${roughForm(it, "every layer in this group (a layer's own value wins)")}
     </div>`;
@@ -585,7 +584,7 @@ function renderProps() {
       <label></label><div class="hint">α = σ·N = <b>${ni ? fmt(ni.alpha, 4) : "—"}</b> cm⁻¹ at λ<sub>design</sub>${ni?.fca?.ref ? `<br>${esc(ni.fca.ref)}` : (it.sigma_fc ? "" : "<br>No literature model for this material; enter σ.")}</div>` :
         `<label>${canFca ? "" : "Absorption α"}</label><div class="pair"><input type="number" step="0.1" data-f="absorption" value="${it.absorption}"><span class="hint">cm⁻¹ (free-carrier etc.; ${it.layer_type === "active" ? "background loss — threshold gain is added on top" : "&lt;0 = gain"})</span></div>`}
       ${isBoundary ? "" : `<label>Marked</label><div class="pair"><input type="checkbox" data-f="marked" ${it.marked ? "checked" : ""}><span class="hint">adjusted by “Tune cavity” and “Center wells” (mark one layer above and one below the wells)</span></div>
-      <label>Apertured</label><div class="pair"><input type="checkbox" data-f="apertured" ${it.apertured ? "checked" : ""} disabled><span class="hint">phase 2</span></div>`}
+      <label>Aperture</label><div class="hint">${it.aperture ? `<b>${esc((window.AP_KIND_SHORT || {})[it.aperture.kind] || "custom")}</b> aperture layer: ` : "not an aperture layer: "}set on the <a href="#" onclick="document.querySelector('[data-tab=aperture]').click(); return false">Aperture tab</a></div>`}
       ${S.sel[0] === "top" ? "" : roughForm(it, S.sel[0] === "substrate" ? "the substrate surface" : "this layer's top surface")}
       ${m.reference ? `<div class="full hint">Model: ${esc(m.reference).replace(/\n/g, "<br>")}${m.notes ? " — " + esc(m.notes) : ""}</div>` : ""}
     </div>`;
@@ -960,7 +959,7 @@ if (window.ResizeObserver) {
       }, 250);
     }
   }));
-  ["#plot-field", "#plot-refl", "#plot-sweep", "#plot-mat", "#plot-dbr", "#plot-dbr-pairs", "#plot-ar-gain", "#plot-ar-li", "#plot-ar-spec", "#plot-ap-radial", "#plot-ap-map", "#plot-ap-vsd"].forEach((sel) => { const el = $(sel); if (el) ro.observe(el); });
+  ["#plot-field", "#plot-refl", "#plot-sweep", "#plot-mat", "#plot-dbr", "#plot-dbr-pairs", "#plot-ar-gain", "#plot-ar-li", "#plot-ar-spec", "#plot-ap-radial", "#plot-ap-map", "#plot-ap-3d", "#plot-ap-cut", "#plot-ap-vsd"].forEach((sel) => { const el = $(sel); if (el) ro.observe(el); });
 }
 function kpi(k, v, u = "") { return `<div class="kpi"><div class="k">${k}</div><div class="v">${v}<span class="u">${u}</span></div></div>`; }
 function renderKpis() {
