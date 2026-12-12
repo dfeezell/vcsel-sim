@@ -222,3 +222,25 @@ def test_design_round_trip_keeps_aperture():
     # designs without an aperture are written exactly as before
     plain = Structure.from_dict(json.loads((EX / "gaas_980nm_vcsel.vcsel.json").read_text())).to_dict()
     assert "aperture" not in plain and all('"aperture":' not in json.dumps(i) for i in plain["stack"])
+
+
+def test_too_weak_step_explains_no_mode():
+    """1310 nm Sb template, planarized buried TJ: Δn_eff ~ 4e-5, so at D = 5 µm (V ~ 0.19) LP01 is not resolvable;
+    the result must say so (and how large D must be) instead of showing nothing."""
+    import json
+    from vcsel_sim import api
+    d = json.load(open(pathlib.Path(__file__).parent.parent / "examples" / "inp_1310nm_sb_dbr_ucsb.vcsel.json"))
+
+    def walk(items):
+        for it in items:
+            if it.get("kind") == "group":
+                yield from walk(it["children"])
+            else:
+                yield it
+    tj = [L for L in walk(d["stack"]) if "p++" in L.get("name", "") and "TJ" in L["name"]]
+    assert tj
+    tj[0]["aperture"] = {"kind": "tj_regrown"}
+    d["aperture"] = {"enabled": True, "diameter_um": 5}
+    r = json.loads(api.aperture_analysis(json.dumps(d), json.dumps({"threshold": False})))
+    assert r["guiding"] == "guiding" and r["V"] < 0.3 and not r["modes"]
+    assert "too weak" in r["note"] and "µm" in r["note"]

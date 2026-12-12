@@ -185,7 +185,7 @@ function apRender() {
     if (r.gth_core != null) h += one("Threshold gain of the core stack (1D)", f(r.gth_core, 5), "cm⁻¹", "plane-wave threshold of the core stack (the Results tab value when the core is the design as entered)");
   }
   h += `</tbody></table>`;
-  if (r.note) h += `<p class="note">${r.note} Diffraction / leaky-mode loss of anti-guided apertures comes in Stage B.</p>`;
+  if (r.note) h += `<p class="note" style="color:#a61e4d">${r.note}${r.guiding === "anti-guiding" ? " Diffraction / leaky-mode loss of anti-guided apertures comes in Stage B." : ""}</p>`;
   if (r.modes && r.modes.length) {
     h += `<table class="t res-table" style="margin-top:6px"><thead><tr><th>Mode</th><th class="r">λ (nm)</th><th class="r">Δλ from LP<sub>01</sub> (nm)</th><th class="r">Lateral confinement Γ<sub>lat</sub></th><th class="r">Threshold g<sub>th</sub> (cm⁻¹)</th><th class="r">u, w</th><th class="r">Degeneracy</th></tr></thead><tbody>`;
     r.modes.forEach((m, i) => { h += `<tr><td><span style="display:inline-block;width:12px;height:3px;background:${AP_COLORS[i % AP_COLORS.length]};vertical-align:middle;margin-right:6px"></span>LP<sub>${m.l}${m.m}</sub></td><td class="n">${f(m.lambda, 7)}</td><td class="n">${f(m.dlambda_01, 4)}</td><td class="n">${f(m.gamma_lat, 4)}</td><td class="n">${f(m.gth, 5)}</td><td class="n">${f(m.u, 4)}, ${f(m.w, 4)}</td><td class="n">${m.degeneracy}</td></tr>`; });
