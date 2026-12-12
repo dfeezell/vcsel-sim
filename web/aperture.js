@@ -27,7 +27,7 @@ function initApertureTab() {
   apEl("ap-mode").addEventListener("change", () => apModePlots(AP.res));
   apEl("ap-cut-dir").addEventListener("change", () => {
     AP.cut.dir = apEl("ap-cut-dir").value;
-    AP.cut.pos = AP.cut.dir === "a" ? 0 : AP.cut.pos;
+    AP.cut.pos = 0;                                   // a position (µm) and an angle (°) don't carry over
     apEl("ap-cut-pos").value = AP.cut.pos; apCutLabels(); apModePlots(AP.res);
   });
   apEl("ap-cut-pos").addEventListener("change", () => { const v = Number(apEl("ap-cut-pos").value); AP.cut.pos = Number.isFinite(v) ? v : 0; apModePlots(AP.res); });

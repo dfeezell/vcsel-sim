@@ -385,6 +385,8 @@ async function tab(p, name) { await p.click(`[data-tab="${name}"]`); await idle(
     cut = await p.evaluate(() => document.getElementById("plot-ap-cut").data[0].y);
     ok(Math.max(...cut) < 1e-6, "aperture", `LP11 cut at φ = 90° should be zero (max ${Math.max(...cut)})`);
     await checkArea(p, "aperture (3D + cut)", "#tab-aperture", "ap_cut");
+    await p.selectOption("#ap-cut-dir", "v"); await idle(p, 200);
+    ok(await p.evaluate(() => AP.cut.pos === 0 && document.getElementById("ap-cut-pos").value === "0"), "aperture", "switching the line-cut direction did not reset the position to 0");
     await p.selectOption("#ap-cut-dir", "h"); await idle(p, 200);
     const [dl] = await Promise.all([p.waitForEvent("download", { timeout: 15000 }).catch(() => null), p.click("#ap-csv")]);
     ok(dl, "aperture", "CSV export did not download");
