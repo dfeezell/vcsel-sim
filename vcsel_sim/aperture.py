@@ -418,6 +418,15 @@ def analyze(s: Structure, max_modes=12, with_threshold=True, diameters=None) -> 
         if th is not None:
             mode["gth"] = _mode_threshold(mc, th, gw, wim_cl)
         res["modes"].append(mode)
+    if not res["modes"]:
+        # LP01 has no cutoff, but for small V its decay constant w ~ 1.12 exp(-2/V^2) underflows: the mode is
+        # spread over a region far larger than the aperture, i.e. no useful lateral confinement
+        d_need = 2 * 1.0 / (k0 * np.sqrt(d_n2)) * 1e-3 * 2.0      # D at V = 2 (LP01 well confined)
+        res["note"] = (f"The lateral index step is too weak to confine a mode at this diameter: V = {V:.3g}. "
+                       "LP<sub>01</sub> has no cutoff in principle, but for V this small its field decays so slowly "
+                       "outside the aperture that it spreads far beyond it, so no bound mode is shown. "
+                       f"A well-confined LP<sub>01</sub> (V ≈ 2) needs D ≈ {d_need:.3g} µm with this Δn<sub>eff</sub>, "
+                       "or a stronger index step (for example a thicker aperture layer or one nearer a field peak).")
     if res["modes"]:
         l01 = res["modes"][0]["lambda"]
         for md in res["modes"]:
