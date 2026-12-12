@@ -182,21 +182,27 @@ function apRender() {
   if (r.guiding === "guiding") {
     h += one("Normalized frequency V", f(r.V, 5), "", "k<sub>0</sub> a √(n<sub>eff,core</sub>² − n<sub>eff,clad</sub>²), a = D/2; single-mode for V &lt; 2.405");
     h += one("Single-mode diameter limit", f(r.d_single_mode_um, 4), "µm", "D at which V = 2.405 (LP<sub>11</sub> cutoff)");
-    if (r.gth_core != null) h += one("Threshold gain of the core stack (1D)", f(r.gth_core, 5), "cm⁻¹", "plane-wave threshold of the core stack (the Results tab value when the core is the design as entered)");
+    if (r.gth_core != null) h += one("Threshold gain of the core stack (1D)", f(r.gth_core, 5), "cm<sup>−1</sup>", "plane-wave threshold of the core stack (the Results tab value when the core is the design as entered)");
   }
   h += `</tbody></table>`;
   if (r.note) h += `<p class="note" style="color:#a61e4d">${r.note}${r.guiding === "anti-guiding" ? " Diffraction / leaky-mode loss of anti-guided apertures comes in Stage B." : ""}</p>`;
   if (r.modes && r.modes.length) {
-    h += `<table class="t res-table" style="margin-top:6px"><thead><tr><th>Mode</th><th class="r">λ (nm)</th><th class="r">Δλ from LP<sub>01</sub> (nm)</th><th class="r">Lateral confinement Γ<sub>lat</sub></th><th class="r">Threshold g<sub>th</sub> (cm⁻¹)</th><th class="r">u, w</th><th class="r">Degeneracy</th></tr></thead><tbody>`;
+    h += `<table class="t res-table" style="margin-top:6px"><thead><tr><th>Mode</th><th class="r">λ (nm)</th><th class="r">Δλ from LP<sub>01</sub> (nm)</th><th class="r">Lateral confinement Γ<sub>lat</sub></th><th class="r">Threshold g<sub>th</sub> (cm<sup>−1</sup>)</th><th class="r">u, w</th><th class="r">Degeneracy</th></tr></thead><tbody>`;
     r.modes.forEach((m, i) => { h += `<tr><td><span style="display:inline-block;width:12px;height:3px;background:${AP_COLORS[i % AP_COLORS.length]};vertical-align:middle;margin-right:6px"></span>LP<sub>${m.l}${m.m}</sub></td><td class="n">${f(m.lambda, 7)}</td><td class="n">${f(m.dlambda_01, 4)}</td><td class="n">${f(m.gamma_lat, 4)}</td><td class="n">${f(m.gth, 5)}</td><td class="n">${f(m.u, 4)}, ${f(m.w, 4)}</td><td class="n">${m.degeneracy}</td></tr>`; });
     h += `</tbody></table><p class="note">Per-mode threshold: the mode's decay rate is the field-weighted mean of the core and cladding rates (first-order effective frequency); gain only in the core wells, the wells outside unpumped. Diffraction and scattering at the aperture edge are not included yet (Stage B), so these are lower bounds. Weak-guidance LP modes (Gloge 1971).</p>`;
   }
   out.innerHTML = h;
   apEl("ap-csv").addEventListener("click", apCSV);
   const sel = apEl("ap-mode"), prev = sel.value;
-  sel.innerHTML = (r.modes || []).map((m, i) => `<option value="${i}">LP${m.l}${m.m}</option>`).join("");
+  sel.innerHTML = (r.modes || []).map((m, i) => `<option value="${i}">LP${apSubDigits(`${m.l}${m.m}`)}</option>`).join("");
   if (prev && +prev < (r.modes || []).length) sel.value = prev;
-  if (!(r.modes && r.modes.length)) { hidePlots(); return; }
+  if (!(r.modes && r.modes.length)) {
+    hidePlots();
+    // the mode-versus-diameter curves still show where modes appear at other diameters
+    const v = r.vs_diameter;
+    if (v && Object.values(v.lambda).some((ys) => ys.some((y) => y != null))) { apEl("plot-ap-vsd").parentElement.style.display = ""; apVsD(r); }
+    return;
+  }
   plots.forEach((id) => { apEl(id).parentElement.style.display = ""; });
   apRadial(r); apModePlots(r); apVsD(r);
 }
@@ -264,12 +270,13 @@ function apCut(r) {
       annotations: off < a ? [{ xref: "x", yref: "paper", x: Math.sqrt(a * a - off * off), y: 1, text: "aperture edge", showarrow: false, xanchor: "left", yanchor: "top", font: { size: 11, color: "#c92a2a" } }] : [] }, PLOT_CONFIG);
 }
 
-const apAx = (title, extra = {}) => Object.assign({ title: { text: title }, showline: true, mirror: true, linecolor: "#444", ticks: "outside", gridcolor: "#eef1f5", zeroline: false }, extra);
+const apSubDigits = (t) => String(t).replace(/\d/g, (c) => "₀₁₂₃₄₅₆₇₈₉"[c]);
+const apAx = (title, extra = {}) => Object.assign({ title: { text: title, standoff: 10 }, automargin: true, showline: true, mirror: true, linecolor: "#444", ticks: "outside", gridcolor: "#eef1f5", zeroline: false }, extra);
 
 function apRadial(r) {
   const el = apEl("plot-ap-radial"), a = r.diameter_um / 2;
   const tr = r.modes.map((m, i) => ({ x: m.r_um, y: m.I, mode: "lines", name: `LP<sub>${m.l}${m.m}</sub>`, showlegend: false,
-    line: { color: AP_COLORS[i % AP_COLORS.length], width: i === 0 ? 3 : 1.8 }, hovertemplate: `LP${m.l}${m.m}<br>r = %{x:.3f} µm<br>|E|² = %{y:.3f}<extra></extra>` }));
+    line: { color: AP_COLORS[i % AP_COLORS.length], width: i === 0 ? 3 : 1.8 }, hovertemplate: `LP<sub>${m.l}${m.m}</sub><br>r = %{x:.3f} µm<br>|E|² = %{y:.3f}<extra></extra>` }));
   const rmax = r.modes[0].r_um[r.modes[0].r_um.length - 1];
   Plotly.react(el, tr, { font: PLOT_FONT, margin: { l: 64, r: 20, t: 30, b: 50 }, title: { text: "Lateral intensity of each mode (peak = 1)", font: { size: 13 }, x: 0.01, xanchor: "left" },
     xaxis: apAx("Radius r (µm)", { range: [0, rmax] }), yaxis: apAx("|E|² (along φ = 0)", { range: [0, 1.05] }),
@@ -306,7 +313,7 @@ function apVsD(r) {
   const el = apEl("plot-ap-vsd"), v = r.vs_diameter;
   if (!v) { Plotly.purge(el); return; }
   const tr = Object.entries(v.lambda).map(([name, ys], i) => ({ x: v.D_um, y: ys, mode: "lines", name: name.replace(/^LP(\d)(\d+)$/, "LP<sub>$1$2</sub>"), connectgaps: false, showlegend: false,
-    line: { color: AP_COLORS[i % AP_COLORS.length], width: i === 0 ? 3 : 1.8 }, hovertemplate: `${name}<br>D = %{x:.2f} µm<br>λ = %{y:.4f} nm<extra></extra>` }));
+    line: { color: AP_COLORS[i % AP_COLORS.length], width: i === 0 ? 3 : 1.8 }, hovertemplate: `${name.replace(/^LP(\d)(\d+)$/, "LP<sub>$1$2</sub>")}<br>D = %{x:.2f} µm<br>λ = %{y:.4f} nm<extra></extra>` }));
   const D = r.diameter_um;
   Plotly.react(el, tr, { font: PLOT_FONT, margin: { l: 72, r: 20, t: 30, b: 50 }, title: { text: "Mode wavelengths vs aperture diameter", font: { size: 13 }, x: 0.01, xanchor: "left" },
     xaxis: apAx("Aperture diameter D (µm)"), yaxis: apAx("Wavelength (nm)", { tickformat: ".2f" }),
